@@ -742,6 +742,7 @@ export const getCustomerCatalogByNeighborhood = createServerFn({ method: "POST" 
           vendor: null,
           items: [] as Array<{
             id: string;
+            vendorId: string;
             name: string;
             nameFr: string | null;
             nameAr: string | null;
