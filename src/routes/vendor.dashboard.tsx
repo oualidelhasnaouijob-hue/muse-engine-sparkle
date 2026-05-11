@@ -190,11 +190,14 @@ function VendorDashboardPage() {
     if (typeof window === "undefined") return "";
     try {
       const raw = window.localStorage.getItem("bzaf.vendorSession");
-      return raw ? ((JSON.parse(raw) as { phoneNumber?: string }).phoneNumber ?? "") : "";
+      const phone = raw ? ((JSON.parse(raw) as { phoneNumber?: string }).phoneNumber ?? "") : "";
+      return phone.trim();
     } catch {
       return "";
     }
   }, []);
+
+  const vendorPhoneForServer = vendorPhoneNumber.length > 0 ? vendorPhoneNumber : undefined;
 
   const fetchDashboardData = useServerFn(getVendorDashboardData);
   const fetchInvoiceSettings = useServerFn(getInvoiceSettings);
@@ -255,7 +258,7 @@ function VendorDashboardPage() {
 
   const dashboardQuery = useQuery({
     queryKey: ["vendor", "dashboard"],
-    queryFn: () => fetchDashboardData({ data: { phoneNumber: vendorPhoneNumber } }),
+    queryFn: () => fetchDashboardData({ data: { phoneNumber: vendorPhoneForServer } }),
     refetchInterval: 4_000,
     placeholderData: (previousData) => previousData,
   });
@@ -270,7 +273,8 @@ function VendorDashboardPage() {
     queryKey: ["vendor", "inventory"],
     queryFn: () => {
       const rawSession = typeof window !== "undefined" ? window.localStorage.getItem("bzaf.vendorSession") : null;
-      const phoneNumber = rawSession ? (JSON.parse(rawSession) as { phoneNumber?: string }).phoneNumber : undefined;
+      const rawPhone = rawSession ? (JSON.parse(rawSession) as { phoneNumber?: string }).phoneNumber : undefined;
+      const phoneNumber = rawPhone && rawPhone.trim().length > 0 ? rawPhone.trim() : undefined;
       return fetchInventoryData({ data: { phoneNumber } }).then((result) => {
         console.log("Fetched Master Products:", {
           phoneNumber,
@@ -286,14 +290,14 @@ function VendorDashboardPage() {
 
   const carnetQuery = useQuery({
     queryKey: ["vendor", "carnet"],
-    queryFn: () => fetchVendorCarnetData({ data: { phoneNumber: vendorPhoneNumber } }),
+    queryFn: () => fetchVendorCarnetData({ data: { phoneNumber: vendorPhoneForServer } }),
     refetchInterval: 5_000,
     placeholderData: (previousData) => previousData,
   });
 
   const ledgerQuery = useQuery({
     queryKey: ["vendor", "carnet", "ledger", selectedCarnetPhone],
-    queryFn: () => fetchCarnetLedger({ data: { customerPhone: selectedCarnetPhone!, phoneNumber: vendorPhoneNumber } }),
+    queryFn: () => fetchCarnetLedger({ data: { customerPhone: selectedCarnetPhone!, phoneNumber: vendorPhoneForServer } }),
     enabled: !!selectedCarnetPhone,
   });
 
