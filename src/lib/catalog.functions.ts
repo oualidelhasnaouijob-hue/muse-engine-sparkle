@@ -585,7 +585,10 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
     );
 
     return {
-      vendor: vendor as VendorRow,
+      vendor: {
+        ...(vendor as VendorRow),
+        vendor_type: resolvedVendorType,
+      },
       products: ((masterProducts ?? []) as MasterProductRow[]).map((masterProduct) => {
         const linked = vendorMap.get(masterProduct.id);
         return {
@@ -608,7 +611,7 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
     };
   } catch (error) {
     console.error("getVendorInventoryData failed:", error);
-    throw new Error("Failed to load vendor inventory.");
+    throw new Error(error instanceof Error ? error.message : "Failed to load vendor inventory.");
   }
 });
 

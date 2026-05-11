@@ -370,6 +370,18 @@ function VendorDashboardPage() {
   const isDashboardInitialLoading = dashboardQuery.isLoading && !dashboardQuery.data;
   const isInventoryInitialLoading = inventoryQuery.isLoading && !inventoryQuery.data;
   const inventoryErrorMessage = inventoryQuery.error instanceof Error ? inventoryQuery.error.message : null;
+  const resolvedVendorTypeForDebug = useMemo(() => {
+    const rawVendorType = inventoryQuery.data?.vendor?.vendor_type;
+    if (rawVendorType === "general" || rawVendorType === "specialized") {
+      return rawVendorType;
+    }
+
+    if (inventoryQuery.isFetched) {
+      return "general";
+    }
+
+    return null;
+  }, [inventoryQuery.data?.vendor?.vendor_type, inventoryQuery.isFetched]);
   const isCarnetInitialLoading = carnetQuery.isLoading && !carnetQuery.data;
   const isLedgerInitialLoading = ledgerQuery.isLoading && !ledgerQuery.data;
 
@@ -1229,7 +1241,7 @@ function VendorDashboardPage() {
                 errorMessage={inventoryErrorMessage}
                 debugError={inventoryQuery.error}
                 userPhone={vendorPhoneForServer ?? ""}
-                vendorType={inventoryQuery.data?.vendor?.vendor_type ?? null}
+                vendorType={resolvedVendorTypeForDebug}
                 isSavingInventoryFor={isSavingInventoryFor}
                 onDraftChange={setInventoryDraft}
                 onSave={handleSaveInventoryItem}
