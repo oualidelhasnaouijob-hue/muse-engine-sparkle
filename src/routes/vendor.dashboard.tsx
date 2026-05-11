@@ -47,7 +47,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState as AppEmptyState } from "@/components/ui/empty-state";
-import { getVendorInventoryData, updateVendorFlashSale, upsertVendorInventoryItem } from "@/lib/catalog.functions";
+import { updateVendorFlashSale, upsertVendorInventoryItem } from "@/lib/catalog.functions";
 import {
   getCarnetCustomerLedger,
   getVendorCarnetData,
@@ -145,6 +145,23 @@ type InventoryItem = {
   flashSalePrice: number | null;
   flashSaleEndTime: string | null;
 };
+
+type InventoryVendorProfile = {
+  id: string | null;
+  store_name: string | null;
+  phone_number: string | null;
+  vendor_type: "general" | "specialized";
+  assigned_categories: string[];
+};
+
+type InventoryQueryResult = {
+  vendor: InventoryVendorProfile;
+  products: InventoryItem[];
+};
+
+function normalizeVendorType(value: unknown): "general" | "specialized" {
+  return value === "specialized" || value === "specialised" ? "specialized" : "general";
+}
 
 export const Route = createFileRoute("/vendor/dashboard")({
   validateSearch: zodValidator(vendorDashboardSearchSchema),
