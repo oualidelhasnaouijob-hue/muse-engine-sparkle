@@ -493,6 +493,42 @@ function getCurrentVendorQuery(phoneNumber: string) {
 }
 
 async function resolveVendorForRequest(userId?: string, phoneNumber?: string) {
+  if (phoneNumber && userId) {
+    const { data: candidates, error: candidatesError } = await (supabaseAdmin as any)
+      .from("vendors")
+      .select("id, store_name, vendor_type, assigned_categories, user_id, phone_number, created_at")
+      .eq("is_active", true)
+      .or(`user_id.eq.${userId},phone_number.eq.${phoneNumber}`)
+      .order("created_at", { ascending: false });
+
+    if (candidatesError) {
+      throw new Error(candidatesError.message);
+    }
+
+    const rows = (candidates ?? []) as Array<
+      VendorRow & {
+        user_id?: string | null;
+        phone_number?: string | null;
+        created_at?: string | null;
+      }
+    >;
+
+    const exactMatch = rows.find((row) => row.user_id === userId && row.phone_number === phoneNumber);
+    if (exactMatch?.id) {
+      return exactMatch;
+    }
+
+    const phoneMatch = rows.find((row) => row.phone_number === phoneNumber);
+    if (phoneMatch?.id) {
+      return phoneMatch;
+    }
+
+    const userMatch = rows.find((row) => row.user_id === userId);
+    if (userMatch?.id) {
+      return userMatch;
+    }
+  }
+
   if (phoneNumber) {
     const { data: byPhone, error: byPhoneError } = await getCurrentVendorQuery(phoneNumber);
     if (byPhoneError) {
