@@ -33,6 +33,8 @@ type InvoiceSettingsRow = {
 type AdminCustomerProfileRow = {
   id: string;
   display_name: string | null;
+  full_name: string | null;
+  phone: string | null;
   created_at: string;
 };
 
@@ -332,7 +334,7 @@ export const listAdminCustomers = createServerFn({ method: "GET" }).handler(asyn
   const [profilesRes, customersRes, ordersRes] = await Promise.all([
     (supabaseAdmin as any)
       .from("profiles")
-      .select("id, display_name, created_at")
+      .select("id, display_name, full_name, phone, created_at")
       .order("created_at", { ascending: false }),
     (supabaseAdmin as any).from("customers").select("user_id, full_name, phone_number"),
     (supabaseAdmin as any)
@@ -365,9 +367,9 @@ export const listAdminCustomers = createServerFn({ method: "GET" }).handler(asyn
 
   return ((profilesRes.data ?? []) as AdminCustomerProfileRow[]).map((profile) => {
     const customer = customerByUserId.get(profile.id);
-    const phone = customer?.phone_number?.trim() ?? "";
+    const phone = customer?.phone_number?.trim() || profile.phone?.trim() || "";
     const metrics = phone ? orderMetricsByPhone.get(phone) : undefined;
-    const fullName = customer?.full_name?.trim() || profile.display_name?.trim() || "—";
+    const fullName = customer?.full_name?.trim() || profile.full_name?.trim() || profile.display_name?.trim() || "—";
 
     return {
       id: profile.id,
