@@ -3,8 +3,9 @@ import { persist } from "zustand/middleware";
 
 export type CustomerCartItem = {
   id: string;
+  cartLineId: string;
   productId?: string;
-  vendorId?: string;
+  vendorId: string;
   name: string;
   price: number;
   measurementUnit: "Kg" | "Liter" | "Piece" | "Pack" | "Gram" | "Bunch" | "Tray" | "Box";
@@ -19,9 +20,9 @@ type CustomerCartState = {
   items: CustomerCartItem[];
   isCartOpen: boolean;
   addItem: (item: AddCartInput) => void;
-  increaseItem: (productId: string) => void;
-  decreaseItem: (productId: string) => void;
-  removeItem: (productId: string) => void;
+  increaseItem: (cartLineId: string) => void;
+  decreaseItem: (cartLineId: string) => void;
+  removeItem: (cartLineId: string) => void;
   clearCart: () => void;
   openCart: () => void;
   closeCart: () => void;
@@ -34,12 +35,13 @@ export const useCustomerCartStore = create<CustomerCartState>()(
       isCartOpen: false,
       addItem: (item) =>
         set((state) => {
-          const existingItem = state.items.find((cartItem) => cartItem.id === item.id);
+          const cartLineId = `${item.id}:${item.vendorId}`;
+          const existingItem = state.items.find((cartItem) => cartItem.cartLineId === cartLineId);
 
           if (existingItem) {
             return {
               items: state.items.map((cartItem) =>
-                cartItem.id === item.id
+                cartItem.cartLineId === cartLineId
                   ? {
                       ...cartItem,
                       quantity: cartItem.quantity + 1,
@@ -50,26 +52,26 @@ export const useCustomerCartStore = create<CustomerCartState>()(
           }
 
           return {
-            items: [...state.items, { ...item, quantity: 1 }],
+            items: [...state.items, { ...item, cartLineId, quantity: 1 }],
           };
         }),
-      increaseItem: (productId) =>
+      increaseItem: (cartLineId) =>
         set((state) => ({
           items: state.items.map((item) =>
-            item.id === productId ? { ...item, quantity: item.quantity + 1 } : item,
+            item.cartLineId === cartLineId ? { ...item, quantity: item.quantity + 1 } : item,
           ),
         })),
-      decreaseItem: (productId) =>
+      decreaseItem: (cartLineId) =>
         set((state) => ({
           items: state.items
             .map((item) =>
-              item.id === productId ? { ...item, quantity: item.quantity - 1 } : item,
+              item.cartLineId === cartLineId ? { ...item, quantity: item.quantity - 1 } : item,
             )
             .filter((item) => item.quantity > 0),
         })),
-      removeItem: (productId) =>
+      removeItem: (cartLineId) =>
         set((state) => ({
-          items: state.items.filter((item) => item.id !== productId),
+          items: state.items.filter((item) => item.cartLineId !== cartLineId),
         })),
       clearCart: () => set({ items: [] }),
       openCart: () => set({ isCartOpen: true }),
