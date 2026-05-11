@@ -376,23 +376,29 @@ export type Database = {
         Row: {
           commune_id: string
           created_at: string
+          delivery_fee: number
           id: string
           name: string
           updated_at: string
+          vendor_id: string | null
         }
         Insert: {
           commune_id: string
           created_at?: string
+          delivery_fee?: number
           id?: string
           name: string
           updated_at?: string
+          vendor_id?: string | null
         }
         Update: {
           commune_id?: string
           created_at?: string
+          delivery_fee?: number
           id?: string
           name?: string
           updated_at?: string
+          vendor_id?: string | null
         }
         Relationships: [
           {
@@ -400,6 +406,13 @@ export type Database = {
             columns: ["commune_id"]
             isOneToOne: false
             referencedRelation: "communes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "neighborhoods_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
             referencedColumns: ["id"]
           },
         ]
