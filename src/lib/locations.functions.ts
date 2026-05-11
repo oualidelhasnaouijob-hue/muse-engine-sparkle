@@ -77,7 +77,7 @@ export const listServiceZones = createServerFn({ method: "GET" }).handler(async 
         name: neighborhood.name,
         communeId: neighborhood.commune_id,
         deliveryFee: Number(neighborhood.delivery_fee ?? 0),
-        vendorId: neighborhood.vendor_id,
+        vendorId: neighborhood.vendor_id ?? null,
       });
       groupedNeighborhoods.set(neighborhood.commune_id, current);
     }
