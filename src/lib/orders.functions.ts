@@ -75,7 +75,8 @@ type OrderRow = {
   id: string;
   parent_order_id?: string | null;
   is_parent_order?: boolean;
-  vendor_id: string;
+  vendor_id: string | null;
+  vendor_store_name?: string | null;
   customer_name: string;
   customer_phone: string;
   delivery_notes: string;
@@ -247,33 +248,100 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
         throw new Error("Customer profile not found.");
       }
 
-      const activeVendors = await resolveVendorsForNeighborhood(data.neighborhoodId);
-      if (activeVendors.length === 0) {
-        throw new Error("No active vendor available in selected neighborhood.");
-      }
+      const vendorEntries =
+        data.vendorOrders && data.vendorOrders.length > 0
+          ? data.vendorOrders.map((entry) => [entry.vendorId, entry.items] as const)
+          : (() => {
+              const activeVendors = resolveVendorsForNeighborhood(data.neighborhoodId);
+              return activeVendors.then((vendors) => {
+                if (vendors.length === 0) {
+                  throw new Error("No active vendor available in selected neighborhood.");
+                }
 
-      const vendorIds = new Set(activeVendors.map((vendor) => vendor.id));
-      const itemsByVendor = new Map<string, Array<{ productId?: string; vendorId?: string; name: string; quantity: number; unitPriceMad: number }>>();
+                const vendorIds = new Set(vendors.map((vendor) => vendor.id));
+                const grouped = new Map<
+                  string,
+                  Array<{ productId?: string; vendorId?: string; name: string; quantity: number; unitPriceMad: number }>
+                >();
 
-      for (const item of data.items) {
-        const preferredVendorId = item.vendorId && vendorIds.has(item.vendorId) ? item.vendorId : null;
-        const resolvedVendorId = preferredVendorId ?? activeVendors[0]!.id;
-        const current = itemsByVendor.get(resolvedVendorId) ?? [];
-        current.push(item);
-        itemsByVendor.set(resolvedVendorId, current);
-      }
+                for (const item of data.items) {
+                  const preferredVendorId = item.vendorId && vendorIds.has(item.vendorId) ? item.vendorId : null;
+                  const resolvedVendorId = preferredVendorId ?? vendors[0]!.id;
+                  const current = grouped.get(resolvedVendorId) ?? [];
+                  current.push(item);
+                  grouped.set(resolvedVendorId, current);
+                }
 
-      if (itemsByVendor.size === 0) {
+                return Array.from(grouped.entries());
+              });
+            })();
+
+      const resolvedVendorEntries = await vendorEntries;
+      if (resolvedVendorEntries.length === 0) {
         throw new Error("Order has no routable items.");
       }
 
-      const insertedOrderIds: string[] = [];
-      const vendorEntries = Array.from(itemsByVendor.entries());
+      const resolvedVendorIds = Array.from(new Set(resolvedVendorEntries.map(([vendorId]) => vendorId)));
+      const { data: vendors, error: vendorsError } = await (supabaseAdmin as any)
+        .from("vendors")
+        .select("id")
+        .in("id", resolvedVendorIds)
+        .eq("is_active", true);
 
-      for (const [vendorId, vendorItems] of vendorEntries) {
+      if (vendorsError) {
+        throw new Error(vendorsError.message);
+      }
+
+      const activeVendorIds = new Set(((vendors ?? []) as Array<{ id: string }>).map((vendor) => vendor.id));
+      const invalidVendorIds = resolvedVendorIds.filter((id) => !activeVendorIds.has(id));
+      if (invalidVendorIds.length > 0) {
+        throw new Error(`Invalid or inactive vendor assignment: ${invalidVendorIds.join(", ")}`);
+      }
+
+      const insertedOrderIds: string[] = [];
+      let parentOrderId: string | null = null;
+
+      if (resolvedVendorEntries.length > 1) {
+        const consolidatedItems = resolvedVendorEntries.flatMap(([, vendorItems]) => vendorItems);
+        const parentSubtotal = consolidatedItems.reduce(
+          (sum, item) => sum + Number(item.unitPriceMad ?? 0) * Number(item.quantity ?? 0),
+          0,
+        );
+        const parentItemCount = consolidatedItems.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+
+        const { data: parentOrder, error: parentOrderError } = await (supabaseAdmin as any)
+          .from("orders")
+          .insert({
+            customer_user_id: customerUserId,
+            vendor_id: null,
+            customer_name: data.customerName,
+            customer_phone: data.customerPhone,
+            neighborhood_id: data.neighborhoodId,
+            delivery_notes: data.deliveryNotes,
+            payment_method: data.paymentMethod,
+            status: "new",
+            delivery_fee: data.deliveryFee,
+            total_price: parentSubtotal,
+            item_count: parentItemCount,
+            order_items: consolidatedItems,
+            is_parent_order: true,
+            parent_order_id: null,
+          })
+          .select("id")
+          .single();
+
+        if (parentOrderError || !parentOrder?.id) {
+          throw new Error(parentOrderError?.message ?? "Parent order insert failed.");
+        }
+
+        parentOrderId = String(parentOrder.id);
+        insertedOrderIds.push(parentOrderId);
+      }
+
+      for (const [vendorId, vendorItems] of resolvedVendorEntries) {
         const totalPrice = vendorItems.reduce((sum, item) => sum + Number(item.unitPriceMad ?? 0) * Number(item.quantity ?? 0), 0);
         const itemCount = vendorItems.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
-        const deliveryFee = vendorEntries.length > 1 ? 0 : data.deliveryFee;
+        const deliveryFee = parentOrderId ? 0 : data.deliveryFee;
 
         const { data: inserted, error } = await (supabaseAdmin as any)
           .from("orders")
@@ -290,6 +358,8 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
             total_price: totalPrice,
             item_count: itemCount,
             order_items: vendorItems,
+            parent_order_id: parentOrderId,
+            is_parent_order: false,
           })
           .select("id")
           .single();
@@ -301,7 +371,7 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
         insertedOrderIds.push(String(inserted.id));
       }
 
-      return { id: insertedOrderIds[0] as string, orderIds: insertedOrderIds };
+      return { id: (parentOrderId ?? insertedOrderIds[0]) as string, orderIds: insertedOrderIds, parentOrderId };
     } catch (error) {
       console.error("createCustomerOrder failed:", error);
       const message = error instanceof Error ? error.message : "Unknown error";
@@ -686,7 +756,7 @@ export const getCustomerOrders = createServerFn({ method: "POST" })
       const { data: orders, error } = await (supabaseAdmin as any)
         .from("orders")
         .select(
-          "id, vendor_id, customer_name, customer_phone, delivery_notes, payment_method, status, delivery_auth_code, delivery_fee, total_price, item_count, order_items, created_at",
+          "id, parent_order_id, is_parent_order, vendor_id, customer_name, customer_phone, delivery_notes, payment_method, status, delivery_auth_code, delivery_fee, total_price, item_count, order_items, created_at",
         )
         .eq("customer_phone", data.phoneNumber)
         .order("created_at", { ascending: false });
@@ -695,7 +765,50 @@ export const getCustomerOrders = createServerFn({ method: "POST" })
         throw new Error(error.message);
       }
 
-      return (orders ?? []) as Array<CustomerOrderRow>;
+      const rows = (orders ?? []) as Array<OrderRow>;
+      const vendorIds = Array.from(new Set(rows.map((row) => row.vendor_id).filter((id): id is string => !!id)));
+      const { data: vendorRows, error: vendorLookupError } = vendorIds.length
+        ? await (supabaseAdmin as any).from("vendors").select("id, store_name").in("id", vendorIds)
+        : { data: [], error: null };
+
+      if (vendorLookupError) {
+        throw new Error(vendorLookupError.message);
+      }
+
+      const vendorNameMap = new Map(
+        ((vendorRows ?? []) as Array<{ id: string; store_name: string }>).map((vendor) => [vendor.id, vendor.store_name]),
+      );
+
+      const decoratedRows = rows.map((row) => ({
+        ...row,
+        vendor_store_name: row.vendor_id ? (vendorNameMap.get(row.vendor_id) ?? null) : null,
+      }));
+
+      const rowById = new Map(decoratedRows.map((row) => [row.id, row]));
+      const childRowsByParent = new Map<string, OrderRow[]>();
+
+      for (const row of decoratedRows) {
+        if (!row.parent_order_id) continue;
+        const current = childRowsByParent.get(row.parent_order_id) ?? [];
+        current.push(row);
+        childRowsByParent.set(row.parent_order_id, current);
+      }
+
+      const normalized: CustomerOrderRow[] = [];
+      for (const row of decoratedRows) {
+        if (row.parent_order_id && rowById.has(row.parent_order_id)) {
+          continue;
+        }
+
+        const childOrders = childRowsByParent.get(row.id) ?? [];
+        normalized.push({
+          ...row,
+          parentOrderId: row.id,
+          childOrders: childOrders.length > 0 ? childOrders : undefined,
+        });
+      }
+
+      return normalized;
     } catch (error) {
       console.error("getCustomerOrders failed:", error);
       throw new Error("Failed to load customer orders.");

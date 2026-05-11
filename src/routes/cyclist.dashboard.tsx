@@ -639,6 +639,11 @@ function OrderCard({
           {order.customerPhone}
         </a>
         <p className="text-sm text-muted-foreground">Douar: {order.douar}</p>
+        {order.pickupPoints && order.pickupPoints.length > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Pickups: {order.pickupPoints.join(" • ")}
+          </p>
+        ) : null}
         <p className="text-sm font-medium text-foreground">Total: {order.totalMad.toFixed(2)} MAD</p>
         <p className="text-xs text-muted-foreground">Delivery notes: {order.deliveryNotes || "—"}</p>
         <p className="text-xs text-muted-foreground">Saved instructions: {order.savedInstructions || "—"}</p>

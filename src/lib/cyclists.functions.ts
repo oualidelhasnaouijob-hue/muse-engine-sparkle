@@ -77,6 +77,9 @@ type CommuneRow = {
 
 type OrderRow = {
   id: string;
+  parent_order_id?: string | null;
+  is_parent_order?: boolean;
+  vendor_id?: string | null;
   customer_name: string;
   customer_phone: string;
   delivery_notes: string;
@@ -127,6 +130,7 @@ export type CyclistOrderCard = {
   customerName: string;
   customerPhone: string;
   douar: string;
+  pickupPoints?: string[];
   deliveryFeeMad: number;
   totalMad: number;
   paymentMethod: "COD" | "Carnet";
@@ -388,7 +392,7 @@ export const getCyclistDashboardData = createServerFn({ method: "POST" })
           ? (supabaseAdmin as any)
               .from("orders")
               .select(
-                "id, customer_name, customer_phone, delivery_notes, payment_method, delivery_fee, total_price, status, neighborhood_id, delivery_auth_code, created_at",
+                "id, parent_order_id, is_parent_order, vendor_id, customer_name, customer_phone, delivery_notes, payment_method, delivery_fee, total_price, status, neighborhood_id, delivery_auth_code, created_at",
               )
               .eq("status", "ready")
               .in("neighborhood_id", coverageNeighborhoodIds)
@@ -398,7 +402,7 @@ export const getCyclistDashboardData = createServerFn({ method: "POST" })
         (supabaseAdmin as any)
           .from("orders")
           .select(
-            "id, customer_name, customer_phone, delivery_notes, payment_method, delivery_fee, total_price, status, neighborhood_id, delivery_auth_code, created_at",
+            "id, parent_order_id, is_parent_order, vendor_id, customer_name, customer_phone, delivery_notes, payment_method, delivery_fee, total_price, status, neighborhood_id, delivery_auth_code, created_at",
           )
           .eq("status", "delivering")
           .eq("cyclist_id", cyclist.id)
@@ -432,6 +436,47 @@ export const getCyclistDashboardData = createServerFn({ method: "POST" })
       const safeAvailableRows = shouldLockAvailableRuns ? [] : ((availableRows ?? []) as OrderRow[]);
 
       const allRows = [...safeAvailableRows, ...activeOrderRows];
+      const parentOrderIds = Array.from(new Set(allRows.filter((row) => row.is_parent_order).map((row) => row.id)));
+      const { data: childRowsData, error: childRowsError } = parentOrderIds.length
+        ? await (supabaseAdmin as any)
+            .from("orders")
+            .select("id, parent_order_id, vendor_id")
+            .in("parent_order_id", parentOrderIds)
+            .order("created_at", { ascending: true })
+        : { data: [], error: null };
+
+      if (childRowsError) {
+        throw new Error(childRowsError.message);
+      }
+
+      const allVendorIds = Array.from(
+        new Set(
+          [
+            ...allRows.map((row) => row.vendor_id ?? null),
+            ...((childRowsData ?? []) as Array<{ vendor_id: string | null }>).map((row) => row.vendor_id ?? null),
+          ].filter((id): id is string => !!id),
+        ),
+      );
+
+      const { data: vendorRows, error: vendorRowsError } = allVendorIds.length
+        ? await (supabaseAdmin as any).from("vendors").select("id, store_name").in("id", allVendorIds)
+        : { data: [], error: null };
+
+      if (vendorRowsError) {
+        throw new Error(vendorRowsError.message);
+      }
+
+      const vendorNameMap = new Map(
+        ((vendorRows ?? []) as Array<{ id: string; store_name: string }>).map((vendor) => [vendor.id, vendor.store_name]),
+      );
+      const childRowsByParent = new Map<string, Array<{ vendor_id: string | null }>>();
+      for (const childRow of (childRowsData ?? []) as Array<{ parent_order_id: string | null; vendor_id: string | null }>) {
+        if (!childRow.parent_order_id) continue;
+        const current = childRowsByParent.get(childRow.parent_order_id) ?? [];
+        current.push(childRow);
+        childRowsByParent.set(childRow.parent_order_id, current);
+      }
+
       const uniquePhones = Array.from(new Set(allRows.map((row) => row.customer_phone).filter(Boolean)));
 
       const { data: customers, error: customersError } = uniquePhones.length
@@ -453,12 +498,25 @@ export const getCyclistDashboardData = createServerFn({ method: "POST" })
       const mapOrder = (row: OrderRow): CyclistOrderCard => {
         const neighborhood = neighborhoodMap.get(row.neighborhood_id);
         const savedInstructions = customerInstructionMap.get(row.customer_phone) ?? row.delivery_notes ?? "";
+        const childRows = row.is_parent_order ? (childRowsByParent.get(row.id) ?? []) : [];
+        const pickupPoints = row.is_parent_order
+          ? Array.from(
+              new Set(
+                childRows
+                  .map((child) => (child.vendor_id ? (vendorNameMap.get(child.vendor_id) ?? "Unknown Vendor") : null))
+                  .filter((name): name is string => !!name),
+              ),
+            )
+          : row.vendor_id
+            ? [vendorNameMap.get(row.vendor_id) ?? "Unknown Vendor"]
+            : [];
 
         return {
           id: row.id,
           customerName: row.customer_name,
           customerPhone: row.customer_phone,
           douar: neighborhood?.name ?? "Unspecified",
+          pickupPoints,
           deliveryFeeMad: Number(row.delivery_fee ?? 0),
           totalMad: Number(row.total_price ?? 0) + Number(row.delivery_fee ?? 0),
           paymentMethod: row.payment_method === "Carnet" ? "Carnet" : "COD",
