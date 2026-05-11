@@ -19,9 +19,9 @@ type AccessResult = {
 
 export async function ensureAuthSessionHydrated() {
   try {
-    await supabase.auth.getSession();
+    await supabase.auth.getUser();
   } catch {
-    // no-op: operational OTP sessions are checked separately.
+    // no-op
   }
 }
 
@@ -35,21 +35,10 @@ export function subscribeToAuthChanges(onChange: () => void) {
 
 export function persistRoleSession(role: OperationalRole, payload: Record<string, unknown>) {
   if (typeof window === "undefined") return;
-
-  clearRoleSessions();
-
   const entry = JSON.stringify(payload);
-  if (role === "admin") {
-    window.localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, entry);
-    return;
-  }
-
-  if (role === "vendor") {
-    window.localStorage.setItem(VENDOR_SESSION_STORAGE_KEY, entry);
-    return;
-  }
-
-  window.localStorage.setItem(CYCLIST_SESSION_STORAGE_KEY, entry);
+  if (role === "admin") window.localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, entry);
+  if (role === "vendor") window.localStorage.setItem(VENDOR_SESSION_STORAGE_KEY, entry);
+  if (role === "cyclist") window.localStorage.setItem(CYCLIST_SESSION_STORAGE_KEY, entry);
 }
 
 export function clearRoleSessions() {
@@ -58,75 +47,59 @@ export function clearRoleSessions() {
   window.localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
   window.localStorage.removeItem(VENDOR_SESSION_STORAGE_KEY);
   window.localStorage.removeItem(CYCLIST_SESSION_STORAGE_KEY);
+  void supabase.auth.signOut();
 }
 
-export function evaluateOperationalAccess(pathname: string): AccessResult {
-  if (typeof window === "undefined") {
+export async function evaluateOperationalAccess(pathname: string): Promise<AccessResult> {
+  const isAdminOperationalPath = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isAdminLogin = pathname === "/admin-login";
+  const isVendorPath = pathname.startsWith("/vendor");
+  const isVendorLogin = pathname === "/vendor/login";
+  const isCyclistPath = pathname.startsWith("/cyclist");
+  const isCyclistLogin = pathname === "/cyclist/login";
+
+  if (!(isAdminOperationalPath || isAdminLogin || isVendorPath || isCyclistPath)) {
     return { allowed: true, redirectTo: null };
   }
 
-  const roleSession = getCurrentRoleSession();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  const isAdminOperationalPath = pathname === "/admin" || pathname.startsWith("/admin/");
+  if (!user) {
+    if (isAdminOperationalPath) return { allowed: false, redirectTo: "/admin-login" };
+    if (isVendorPath && !isVendorLogin) return { allowed: false, redirectTo: "/vendor/login" };
+    if (isCyclistPath && !isCyclistLogin) return { allowed: false, redirectTo: "/cyclist/login" };
+    return { allowed: true, redirectTo: null };
+  }
+
+  const [{ data: adminIdentity }, { data: vendorIdentity }, { data: cyclistIdentity }, { data: roleRows }] =
+    await Promise.all([
+      supabase.from("admin_identities").select("id").eq("user_id", user.id).eq("is_active", true).limit(1).maybeSingle(),
+      supabase.from("vendors").select("id").eq("user_id", user.id).eq("is_active", true).limit(1).maybeSingle(),
+      supabase.from("cyclists").select("id").eq("user_id", user.id).eq("is_active", true).limit(1).maybeSingle(),
+      supabase.from("user_roles").select("role").eq("user_id", user.id),
+    ]);
+
+  const isAdmin = Boolean(adminIdentity?.id) || (roleRows ?? []).some((row: any) => row?.role === "admin");
+  const isVendor = Boolean(vendorIdentity?.id);
+  const isCyclist = Boolean(cyclistIdentity?.id);
 
   if (isAdminOperationalPath) {
-    if (!roleSession) return { allowed: false, redirectTo: "/staff-portal" };
-    if (roleSession.role !== "admin") return { allowed: false, redirectTo: roleHome(roleSession.role) };
-    if (roleSession.phoneNumber !== ADMIN_PHONE) {
-      clearRoleSessions();
-      return { allowed: false, redirectTo: "/staff-portal" };
-    }
-    return { allowed: true, redirectTo: null };
+    return isAdmin ? { allowed: true, redirectTo: null } : { allowed: false, redirectTo: "/staff-portal" };
   }
 
-  if (pathname.startsWith("/vendor")) {
-    if (pathname === "/vendor/login") return { allowed: true, redirectTo: null };
-    if (!roleSession) return { allowed: false, redirectTo: "/staff-portal" };
-    if (roleSession.role !== "vendor") return { allowed: false, redirectTo: roleHome(roleSession.role) };
-    return { allowed: true, redirectTo: null };
+  if (isVendorPath) {
+    if (isVendorLogin && isVendor) return { allowed: false, redirectTo: "/vendor/dashboard" };
+    if (isVendorLogin) return { allowed: true, redirectTo: null };
+    return isVendor ? { allowed: true, redirectTo: null } : { allowed: false, redirectTo: "/staff-portal" };
   }
 
-  if (pathname.startsWith("/cyclist")) {
-    if (pathname === "/cyclist/login") return { allowed: true, redirectTo: null };
-    if (!roleSession) return { allowed: false, redirectTo: "/staff-portal" };
-    if (roleSession.role !== "cyclist") return { allowed: false, redirectTo: roleHome(roleSession.role) };
-    return { allowed: true, redirectTo: null };
+  if (isCyclistPath) {
+    if (isCyclistLogin && isCyclist) return { allowed: false, redirectTo: "/cyclist/dashboard" };
+    if (isCyclistLogin) return { allowed: true, redirectTo: null };
+    return isCyclist ? { allowed: true, redirectTo: null } : { allowed: false, redirectTo: "/staff-portal" };
   }
 
   return { allowed: true, redirectTo: null };
-}
-
-function getCurrentRoleSession(): RoleSession | null {
-  const admin = parseSession(ADMIN_SESSION_STORAGE_KEY) as { phoneNumber?: string } | null;
-  if (admin?.phoneNumber) {
-    return { role: "admin", phoneNumber: admin.phoneNumber };
-  }
-
-  const vendor = parseSession(VENDOR_SESSION_STORAGE_KEY) as { phoneNumber?: string } | null;
-  if (vendor?.phoneNumber) {
-    return { role: "vendor", phoneNumber: vendor.phoneNumber };
-  }
-
-  const cyclist = parseSession(CYCLIST_SESSION_STORAGE_KEY) as { phoneNumber?: string } | null;
-  if (cyclist?.phoneNumber) {
-    return { role: "cyclist", phoneNumber: cyclist.phoneNumber };
-  }
-
-  return null;
-}
-
-function parseSession(key: string) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return null;
-    return JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-function roleHome(role: OperationalRole) {
-  if (role === "admin") return "/admin";
-  if (role === "vendor") return "/vendor/dashboard";
-  return "/cyclist/dashboard";
 }
