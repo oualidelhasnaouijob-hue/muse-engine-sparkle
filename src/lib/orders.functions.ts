@@ -122,33 +122,18 @@ async function resolveVendorByUserId(userId: string) {
 }
 
 async function resolveVendorsForNeighborhood(neighborhoodId: string) {
-  const { data: zoneRows, error: zonesError } = await (supabaseAdmin as any)
-    .from("vendor_service_zones")
+  const { data: neighborhood, error: neighborhoodError } = await (supabaseAdmin as any)
+    .from("neighborhoods")
     .select("vendor_id")
-    .eq("neighborhood_id", neighborhoodId);
+    .eq("id", neighborhoodId)
+    .maybeSingle();
 
-  if (zonesError) {
-    throw new Error(zonesError.message);
+  if (neighborhoodError) {
+    throw new Error(neighborhoodError.message);
   }
 
-  let vendorIds = ((zoneRows ?? []) as Array<{ vendor_id: string | null }>)
-    .map((row) => row.vendor_id)
-    .filter((value): value is string => Boolean(value));
-
-  if (vendorIds.length === 0) {
-    const { data: neighborhood, error: neighborhoodError } = await (supabaseAdmin as any)
-      .from("neighborhoods")
-      .select("vendor_id")
-      .eq("id", neighborhoodId)
-      .maybeSingle();
-
-    if (neighborhoodError) {
-      throw new Error(neighborhoodError.message);
-    }
-
-    const fallbackVendorId = (neighborhood as { vendor_id?: string | null } | null)?.vendor_id ?? null;
-    vendorIds = fallbackVendorId ? [fallbackVendorId] : [];
-  }
+  const resolvedVendorId = (neighborhood as { vendor_id?: string | null } | null)?.vendor_id ?? null;
+  const vendorIds = resolvedVendorId ? [resolvedVendorId] : [];
 
   if (vendorIds.length === 0) {
     return [] as Array<{ id: string }>;
