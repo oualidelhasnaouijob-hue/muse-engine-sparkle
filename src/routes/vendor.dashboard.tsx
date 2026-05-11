@@ -395,10 +395,10 @@ function VendorDashboardPage() {
           .maybeSingle();
 
         if (error) {
-          throw new Error(error.message);
+          console.warn("Vendor lookup by phone failed, falling back to general vendor type:", error.message);
+        } else {
+          vendorRow = data;
         }
-
-        vendorRow = data;
       }
 
       if (!vendorRow && userId) {
@@ -412,10 +412,10 @@ function VendorDashboardPage() {
           .maybeSingle();
 
         if (error) {
-          throw new Error(error.message);
+          console.warn("Vendor lookup by user id failed, falling back to general vendor type:", error.message);
+        } else {
+          vendorRow = data;
         }
-
-        vendorRow = data;
       }
 
       const vendorType = normalizeVendorType(vendorRow?.vendor_type);
