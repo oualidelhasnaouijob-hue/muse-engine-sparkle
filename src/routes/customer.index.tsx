@@ -1931,7 +1931,20 @@ function Index() {
                   ) : (
                     <div className="max-h-[50vh] space-y-3 overflow-y-auto pr-1">
                       {(customerOrdersQuery.data ?? []).map((order) => {
-                        const activeStepIndex = getOrderStepIndex(order.status);
+                        const childOrders = order.childOrders ?? [];
+                        const derivedStatus =
+                          childOrders.length > 0
+                            ? childOrders.some((child) => child.status === "delivering")
+                              ? "delivering"
+                              : childOrders.some((child) => child.status === "ready")
+                                ? "ready"
+                                : childOrders.some((child) => child.status === "preparing")
+                                  ? "preparing"
+                                  : childOrders.every((child) => child.status === "delivered")
+                                    ? "delivered"
+                                    : order.status
+                            : order.status;
+                        const activeStepIndex = getOrderStepIndex(derivedStatus);
                         const isExpanded = !!expandedOrderIds[order.id];
                         const orderDate = new Date(order.created_at);
 
@@ -1953,6 +1966,12 @@ function Index() {
                                 </div>
                               </div>
 
+                              {childOrders.length > 0 ? (
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                  Split delivery: {childOrders.length} vendor{subtlePlural(childOrders.length)}
+                                </p>
+                              ) : null}
+
                               <div className="mt-4 grid grid-cols-4 gap-2">
                                 {statusSteps.map((step, index) => {
                                   const reached = index <= activeStepIndex;
@@ -1967,7 +1986,7 @@ function Index() {
                                 })}
                               </div>
 
-                              {order.status === "delivering" ? (
+                              {derivedStatus === "delivering" ? (
                                 <div className="mt-4 rounded-xl border border-primary/40 bg-primary/10 p-4">
                                   <p className="text-xs font-semibold uppercase tracking-wide text-primary">Delivery Pass</p>
                                   <div className="mt-3 flex justify-center">
@@ -1992,8 +2011,18 @@ function Index() {
                               </div>
                             </button>
 
-                            {isExpanded ? (
+                             {isExpanded ? (
                               <div className="mt-3 space-y-2 border-t border-border pt-3">
+                                 {childOrders.length > 0 ? (
+                                   <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
+                                     {childOrders.map((child) => (
+                                       <div key={child.id} className="flex items-center justify-between text-xs">
+                                         <span className="text-muted-foreground">{child.vendor_store_name ?? "Vendor"}</span>
+                                         <span className="font-medium text-foreground">{child.status}</span>
+                                       </div>
+                                     ))}
+                                   </div>
+                                 ) : null}
                                 {(order.order_items ?? []).map((item, index) => (
                                   <div key={`${order.id}-${index}`} className="flex items-center justify-between text-sm">
                                     <p className="text-foreground">
