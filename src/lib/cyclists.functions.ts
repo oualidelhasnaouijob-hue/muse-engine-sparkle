@@ -77,6 +77,9 @@ type CommuneRow = {
 
 type OrderRow = {
   id: string;
+  parent_order_id?: string | null;
+  is_parent_order?: boolean;
+  vendor_id?: string | null;
   customer_name: string;
   customer_phone: string;
   delivery_notes: string;
@@ -127,6 +130,7 @@ export type CyclistOrderCard = {
   customerName: string;
   customerPhone: string;
   douar: string;
+  pickupPoints?: string[];
   deliveryFeeMad: number;
   totalMad: number;
   paymentMethod: "COD" | "Carnet";
