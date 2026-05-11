@@ -170,7 +170,7 @@ function OperationalRouteGuard({ children }: { children: React.ReactNode }) {
       await ensureAuthSessionHydrated();
       if (!active) return;
 
-      const result = await evaluateOperationalAccess(location.pathname);
+      const result = evaluateOperationalAccess(location.pathname);
       if (!result.allowed && result.redirectTo) {
         await navigate({ to: result.redirectTo, replace: true });
       }
@@ -189,12 +189,10 @@ function OperationalRouteGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const subscription = subscribeToAuthChanges(() => {
-      void (async () => {
-        const result = await evaluateOperationalAccess(location.pathname);
-        if (!result.allowed && result.redirectTo) {
-          await navigate({ to: result.redirectTo, replace: true });
-        }
-      })();
+      const result = evaluateOperationalAccess(location.pathname);
+      if (!result.allowed && result.redirectTo) {
+        void navigate({ to: result.redirectTo, replace: true });
+      }
     });
 
     return () => {
