@@ -489,14 +489,16 @@ export type Database = {
           delivery_fee: number
           delivery_notes: string
           id: string
+          is_parent_order: boolean
           item_count: number
           neighborhood_id: string | null
           order_items: Json
+          parent_order_id: string | null
           payment_method: Database["public"]["Enums"]["payment_method"]
           status: Database["public"]["Enums"]["order_status"]
           total_price: number
           updated_at: string
-          vendor_id: string
+          vendor_id: string | null
         }
         Insert: {
           created_at?: string
@@ -508,14 +510,16 @@ export type Database = {
           delivery_fee?: number
           delivery_notes?: string
           id?: string
+          is_parent_order?: boolean
           item_count?: number
           neighborhood_id?: string | null
           order_items?: Json
+          parent_order_id?: string | null
           payment_method?: Database["public"]["Enums"]["payment_method"]
           status?: Database["public"]["Enums"]["order_status"]
           total_price?: number
           updated_at?: string
-          vendor_id: string
+          vendor_id?: string | null
         }
         Update: {
           created_at?: string
@@ -527,14 +531,16 @@ export type Database = {
           delivery_fee?: number
           delivery_notes?: string
           id?: string
+          is_parent_order?: boolean
           item_count?: number
           neighborhood_id?: string | null
           order_items?: Json
+          parent_order_id?: string | null
           payment_method?: Database["public"]["Enums"]["payment_method"]
           status?: Database["public"]["Enums"]["order_status"]
           total_price?: number
           updated_at?: string
-          vendor_id?: string
+          vendor_id?: string | null
         }
         Relationships: [
           {
@@ -564,6 +570,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vendor_service_zones"
             referencedColumns: ["neighborhood_id"]
+          },
+          {
+            foreignKeyName: "orders_parent_order_id_fkey"
+            columns: ["parent_order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "orders_vendor_id_fkey"

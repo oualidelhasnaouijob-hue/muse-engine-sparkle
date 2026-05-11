@@ -64,6 +64,7 @@ function ProductDetailPage() {
 
     addCartItem({
       id: product.id,
+      vendorId: product.vendorId,
       name: localizedName,
       price: Number(product.vendorPrice ?? 0),
       measurementUnit: product.measurementUnit,

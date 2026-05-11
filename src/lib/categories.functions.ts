@@ -255,7 +255,7 @@ export const getCategoryProducts = createServerFn({ method: "POST" })
     const itemsQuery = (supabaseAdmin as any)
       .from("vendor_products")
       .select(
-        "master_product_id, vendor_price, master_products:master_product_id(id, product_name, name_fr, name_ar, image_url, measurement_unit, created_at, is_active, category_id)",
+        "vendor_id, master_product_id, vendor_price, master_products:master_product_id(id, product_name, name_fr, name_ar, image_url, measurement_unit, created_at, is_active, category_id)",
       )
       .eq("is_available", true)
       .eq("master_products.is_active", true)
@@ -384,6 +384,7 @@ export const listCategoryMasterProducts = createServerFn({ method: "POST" })
       string,
       {
         id: string;
+        vendorId: string;
         product_name: string;
         name_fr: string | null;
         name_ar: string | null;
@@ -395,6 +396,7 @@ export const listCategoryMasterProducts = createServerFn({ method: "POST" })
     >();
 
     for (const row of (productRows ?? []) as Array<{
+      vendor_id: string;
       master_product_id: string;
       vendor_price: number;
       master_products: {
@@ -414,6 +416,7 @@ export const listCategoryMasterProducts = createServerFn({ method: "POST" })
 
       deduped.set(product.id, {
         id: product.id,
+        vendorId: row.vendor_id,
         product_name: product.product_name,
         name_fr: product.name_fr,
         name_ar: product.name_ar,
@@ -424,5 +427,5 @@ export const listCategoryMasterProducts = createServerFn({ method: "POST" })
       });
     }
 
-    return Array.from(deduped.values()) as Array<MasterProductRow & { price: number }>;
+    return Array.from(deduped.values()) as Array<MasterProductRow & { vendorId: string; price: number }>;
   });

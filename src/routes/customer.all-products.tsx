@@ -18,6 +18,7 @@ type AppLanguage = "en" | "fr" | "ar";
 
 type CatalogProduct = {
   id: string;
+  vendorId: string;
   name: string;
   nameFr: string | null;
   nameAr: string | null;
@@ -97,6 +98,7 @@ function AllProductsPage() {
   const addToCart = (product: (typeof displayedProducts)[number]) => {
     addCartItem({
       id: product.id,
+      vendorId: product.vendorId,
       name: product.localizedName,
       price: Number(product.vendorPrice ?? 0),
       measurementUnit: product.measurementUnit,

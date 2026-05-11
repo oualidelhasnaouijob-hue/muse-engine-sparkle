@@ -22,6 +22,15 @@ const createCustomerOrderInputSchema = z.object({
   totalPrice: z.number().min(0),
   itemCount: z.number().int().min(1),
   items: z.array(orderItemSchema).min(1),
+  vendorOrders: z
+    .array(
+      z.object({
+        vendorId: z.string().uuid(),
+        items: z.array(orderItemSchema).min(1),
+      }),
+    )
+    .min(1)
+    .optional(),
 });
 
 const vendorDashboardInputSchema = z.object({
@@ -64,6 +73,8 @@ type VendorRow = {
 
 type OrderRow = {
   id: string;
+  parent_order_id?: string | null;
+  is_parent_order?: boolean;
   vendor_id: string;
   customer_name: string;
   customer_phone: string;
@@ -79,7 +90,10 @@ type OrderRow = {
   created_at: string;
 };
 
-export type CustomerOrderRow = OrderRow;
+export type CustomerOrderRow = OrderRow & {
+  parentOrderId: string;
+  childOrders?: Array<OrderRow>;
+};
 
 export type VendorSettlementSummary = {
   unsettledCashWithCyclistsMad: number;
