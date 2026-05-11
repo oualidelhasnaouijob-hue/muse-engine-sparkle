@@ -102,6 +102,7 @@ export const Route = createFileRoute("/customer/")({
 
 type Product = {
   id: string;
+  vendorId: string;
   name: string;
   nameFr?: string | null;
   nameAr?: string | null;
@@ -540,6 +541,7 @@ function Index() {
 
       return {
         id: item.id,
+        vendorId: item.vendorId,
         name: localizedName,
         nameFr,
         nameAr,
@@ -578,6 +580,7 @@ function Index() {
 
       return {
         id: row.id,
+        vendorId: row.vendorId,
         name: localizedName,
         nameFr: row.nameFr,
         nameAr: row.nameAr,
@@ -843,6 +846,7 @@ function Index() {
 
   const addFlashDealToCart = (deal: {
     id: string;
+    vendorId: string;
     name: string;
     measurementUnit: "Kg" | "Liter" | "Piece" | "Pack" | "Gram" | "Bunch" | "Tray" | "Box";
     image: string;
@@ -857,6 +861,7 @@ function Index() {
 
     addCartItem({
       id: deal.id,
+      vendorId: deal.vendorId,
       name: deal.name,
       price: deal.dealPrice,
       measurementUnit: deal.measurementUnit,
@@ -952,6 +957,8 @@ function Index() {
           totalPrice: finalTotalMad,
           itemCount: cartCount,
           items: cartItems.map((item) => ({
+            productId: item.productId ?? item.id,
+            vendorId: item.vendorId,
             name: item.name,
             quantity: item.quantity,
             unitPriceMad: item.price,
@@ -1749,7 +1756,7 @@ function Index() {
                     <h3 className="text-sm font-semibold text-foreground">Order Summary</h3>
                     <div className="space-y-2">
                       {cartItems.map((item) => (
-                        <div key={item.id} className="flex items-center justify-between text-sm">
+                        <div key={item.cartLineId} className="flex items-center justify-between text-sm">
                           <p className="text-foreground">
                             {item.name} <span className="text-muted-foreground">x{item.quantity}</span>
                           </p>
