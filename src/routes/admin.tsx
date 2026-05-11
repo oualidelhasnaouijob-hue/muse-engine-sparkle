@@ -694,6 +694,11 @@ function AdminPage() {
       return;
     }
 
+    if (manageVendorForm.vendorType === "specialized" && manageVendorForm.assignedCategories.length === 0) {
+      toast.error("Please assign at least one category for specialized vendors.");
+      return;
+    }
+
     setIsUpdatingVendorDetails(true);
     try {
       await saveVendorDetails({
@@ -728,6 +733,11 @@ function AdminPage() {
       !isValidMoroccoPhone(normalizedPhone)
     ) {
       toast.error("Please complete all vendor fields.");
+      return;
+    }
+
+    if (vendorForm.vendorType === "specialized" && vendorForm.assignedCategories.length === 0) {
+      toast.error("Please assign at least one category for specialized vendors.");
       return;
     }
 
