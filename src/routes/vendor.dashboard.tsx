@@ -271,7 +271,15 @@ function VendorDashboardPage() {
     queryFn: () => {
       const rawSession = typeof window !== "undefined" ? window.localStorage.getItem("bzaf.vendorSession") : null;
       const phoneNumber = rawSession ? (JSON.parse(rawSession) as { phoneNumber?: string }).phoneNumber : undefined;
-      return fetchInventoryData({ data: { phoneNumber } });
+      return fetchInventoryData({ data: { phoneNumber } }).then((result) => {
+        console.log("Fetched Master Products:", {
+          phoneNumber,
+          count: Array.isArray(result?.products) ? result.products.length : 0,
+          data: result,
+          error: null,
+        });
+        return result;
+      });
     },
     placeholderData: (previousData) => previousData,
   });
@@ -667,7 +675,7 @@ function VendorDashboardPage() {
 
   const inventoryItems = useMemo<InventoryItem[]>(
     () =>
-      ((inventoryQuery.data?.products ?? []) as Array<{
+      ((Array.isArray(inventoryQuery.data?.products) ? inventoryQuery.data.products : []) as Array<{
         id: string;
         name: string;
         category?: "Groceries" | "Vegetables & Fruits" | "Meat & Poultry" | "Bakery & Pastry" | "Dairy & Eggs" | "Drinks & Water" | "Cleaning Supplies";
