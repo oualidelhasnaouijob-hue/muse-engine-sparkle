@@ -221,6 +221,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "customers_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_service_zones"
+            referencedColumns: ["neighborhood_id"]
+          },
+          {
             foreignKeyName: "customers_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
@@ -262,6 +269,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "neighborhoods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cyclist_coverage_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_service_zones"
+            referencedColumns: ["neighborhood_id"]
           },
         ]
       }
@@ -545,6 +559,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "orders_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_service_zones"
+            referencedColumns: ["neighborhood_id"]
+          },
+          {
             foreignKeyName: "orders_vendor_id_fkey"
             columns: ["vendor_id"]
             isOneToOne: false
@@ -768,42 +789,6 @@ export type Database = {
           },
         ]
       }
-      vendor_service_zones: {
-        Row: {
-          created_at: string
-          id: string
-          neighborhood_id: string
-          vendor_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          neighborhood_id: string
-          vendor_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          neighborhood_id?: string
-          vendor_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "vendor_service_zones_neighborhood_id_fkey"
-            columns: ["neighborhood_id"]
-            isOneToOne: false
-            referencedRelation: "neighborhoods"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "vendor_service_zones_vendor_id_fkey"
-            columns: ["vendor_id"]
-            isOneToOne: false
-            referencedRelation: "vendors"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       vendors: {
         Row: {
           assigned_categories: string[]
@@ -853,6 +838,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "vendors_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_service_zones"
+            referencedColumns: ["neighborhood_id"]
+          },
+          {
             foreignKeyName: "vendors_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
@@ -863,7 +855,23 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      vendor_service_zones: {
+        Row: {
+          created_at: string | null
+          id: string | null
+          neighborhood_id: string | null
+          vendor_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "neighborhoods_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       current_cyclist_id: { Args: never; Returns: string }
@@ -879,7 +887,15 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
-      measurement_unit: "Kg" | "Liter" | "Piece" | "Pack"
+      measurement_unit:
+        | "Kg"
+        | "Liter"
+        | "Piece"
+        | "Pack"
+        | "Gram"
+        | "Bunch"
+        | "Tray"
+        | "Box"
       order_status:
         | "new"
         | "preparing"
@@ -1017,7 +1033,16 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user"],
-      measurement_unit: ["Kg", "Liter", "Piece", "Pack"],
+      measurement_unit: [
+        "Kg",
+        "Liter",
+        "Piece",
+        "Pack",
+        "Gram",
+        "Bunch",
+        "Tray",
+        "Box",
+      ],
       order_status: [
         "new",
         "preparing",
