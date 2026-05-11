@@ -156,7 +156,11 @@ async function validateAssignedCategoryIds(categoryIds: string[]) {
   }
 
   const normalized = Array.from(new Set(categoryIds));
-  const { data, error } = await (supabaseAdmin as any).from("categories").select("id").in("id", normalized);
+  const { data, error } = await (supabaseAdmin as any)
+    .from("categories")
+    .select("id")
+    .in("id", normalized)
+    .eq("is_active", true);
 
   if (error) {
     throw new Error(error.message);
@@ -166,7 +170,7 @@ async function validateAssignedCategoryIds(categoryIds: string[]) {
   const invalidIds = normalized.filter((id) => !validIds.has(id));
 
   if (invalidIds.length > 0) {
-    throw new Error(`Invalid category assignment detected: ${invalidIds.join(", ")}`);
+    throw new Error(`Invalid or inactive category assignment detected: ${invalidIds.join(", ")}`);
   }
 
   return normalized;
