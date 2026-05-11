@@ -565,7 +565,7 @@ export const listActiveFlashDeals = createServerFn({ method: "POST" })
           product_name: string;
           name_fr: string | null;
           name_ar: string | null;
-          measurement_unit: "Kg" | "Liter" | "Piece" | "Pack";
+          measurement_unit: MeasurementUnit;
           image_url: string | null;
           is_active: boolean;
         } | null;
