@@ -32,10 +32,14 @@ type InvoiceSettingsRow = {
 
 type AdminCustomerProfileRow = {
   id: string;
-  full_name: string | null;
-  phone: string | null;
-  address: string | null;
+  display_name: string | null;
   created_at: string;
+};
+
+type AdminCustomerRow = {
+  user_id: string;
+  full_name: string | null;
+  phone_number: string | null;
 };
 
 type AdminCustomerOrderAggregateRow = {
@@ -325,11 +329,12 @@ export const updateGlobalSettings = createServerFn({ method: "POST" })
   });
 
 export const listAdminCustomers = createServerFn({ method: "GET" }).handler(async () => {
-  const [profilesRes, ordersRes] = await Promise.all([
+  const [profilesRes, customersRes, ordersRes] = await Promise.all([
     (supabaseAdmin as any)
       .from("profiles")
-      .select("id, full_name, phone, address, created_at")
+      .select("id, display_name, created_at")
       .order("created_at", { ascending: false }),
+    (supabaseAdmin as any).from("customers").select("user_id, full_name, phone_number"),
     (supabaseAdmin as any)
       .from("orders")
       .select("customer_phone, total_price, delivery_fee")
@@ -337,7 +342,13 @@ export const listAdminCustomers = createServerFn({ method: "GET" }).handler(asyn
   ]);
 
   if (profilesRes.error) throw new Error(profilesRes.error.message);
+  if (customersRes.error) throw new Error(customersRes.error.message);
   if (ordersRes.error) throw new Error(ordersRes.error.message);
+
+  const customerByUserId = new Map<string, AdminCustomerRow>();
+  for (const customer of (customersRes.data ?? []) as AdminCustomerRow[]) {
+    customerByUserId.set(customer.user_id, customer);
+  }
 
   const orderMetricsByPhone = new Map<string, { totalOrders: number; ltvMad: number }>();
 
@@ -353,14 +364,16 @@ export const listAdminCustomers = createServerFn({ method: "GET" }).handler(asyn
   }
 
   return ((profilesRes.data ?? []) as AdminCustomerProfileRow[]).map((profile) => {
-    const phone = profile.phone?.trim() ?? "";
+    const customer = customerByUserId.get(profile.id);
+    const phone = customer?.phone_number?.trim() ?? "";
     const metrics = phone ? orderMetricsByPhone.get(phone) : undefined;
+    const fullName = customer?.full_name?.trim() || profile.display_name?.trim() || "—";
 
     return {
       id: profile.id,
-      fullName: profile.full_name?.trim() || "—",
+      fullName,
       phone: phone || "—",
-      address: profile.address?.trim() || "—",
+      address: "—",
       joinedAt: profile.created_at,
       totalOrders: metrics?.totalOrders ?? 0,
       ltvMad: metrics?.ltvMad ?? 0,
