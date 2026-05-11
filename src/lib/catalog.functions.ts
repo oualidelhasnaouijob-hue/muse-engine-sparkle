@@ -356,9 +356,11 @@ export const importMasterProducts = createServerFn({ method: "POST" })
       }
 
       const categoryById = new Map<string, string>();
+      const categoryNameById = new Map<string, string>();
       const categoryByName = new Map<string, string>();
       for (const category of (categories ?? []) as Array<{ id: string; name_en: string; name_fr: string | null; name_ar: string | null }>) {
         categoryById.set(category.id, category.id);
+        categoryNameById.set(category.id, category.name_en);
         categoryByName.set(category.name_en.trim().toLowerCase(), category.id);
         if (category.name_fr) categoryByName.set(category.name_fr.trim().toLowerCase(), category.id);
         if (category.name_ar) categoryByName.set(category.name_ar.trim().toLowerCase(), category.id);
@@ -389,6 +391,13 @@ export const importMasterProducts = createServerFn({ method: "POST" })
             return null;
           }
 
+          const categoryName = categoryNameById.get(resolvedCategoryId);
+          const parsedCategory = categoryName ? productCategorySchema.safeParse(categoryName) : null;
+          if (!parsedCategory || !parsedCategory.success) {
+            errors.push({ row: index + 1, reason: "category does not match master_products enum" });
+            return null;
+          }
+
           const resolvedUnit = row.measurementUnit ?? unitAliasMap.get((row.unitId ?? "").trim().toLowerCase());
           if (!resolvedUnit) {
             errors.push({ row: index + 1, reason: "unit_id/measurement unit is invalid" });
@@ -400,6 +409,7 @@ export const importMasterProducts = createServerFn({ method: "POST" })
             name_fr: (row.nameFr ?? row.name).trim(),
             name_ar: (row.nameAr ?? row.name).trim(),
             category_id: resolvedCategoryId,
+            category: parsedCategory.data,
             measurement_unit: resolvedUnit,
             popularity_score: row.popularityScore ?? 0,
             image_url: row.imageUrl ?? null,
