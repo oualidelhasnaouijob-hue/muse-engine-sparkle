@@ -1968,7 +1968,7 @@ function Index() {
 
                               {childOrders.length > 0 ? (
                                 <p className="mt-2 text-xs text-muted-foreground">
-                                  Split delivery: {childOrders.length} vendor{subtlePlural(childOrders.length)}
+                                  Split delivery: {childOrders.length} vendor{childOrders.length === 1 ? "" : "s"}
                                 </p>
                               ) : null}
 
