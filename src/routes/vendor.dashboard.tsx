@@ -93,6 +93,23 @@ type LedgerOrderItem = {
 };
 const VENDOR_SOUNDS_STORAGE_KEY = "bzaf.vendorSoundsEnabled";
 const OTP_WEBHOOK_URL = "https://n8n.srv961724.hstgr.cloud/webhook/otpwtss";
+const MOROCCO_PHONE_REGEX = /^\+212[0-9]{9}$/;
+
+function getPhoneFromAuthenticatedUser(user: any): string | null {
+  const directPhone =
+    typeof user?.phone === "string"
+      ? user.phone.trim()
+      : typeof user?.phone_number === "string"
+        ? user.phone_number.trim()
+        : "";
+
+  if (MOROCCO_PHONE_REGEX.test(directPhone)) {
+    return directPhone;
+  }
+
+  const metadataPhone = typeof user?.user_metadata?.phone === "string" ? user.user_metadata.phone.trim() : "";
+  return MOROCCO_PHONE_REGEX.test(metadataPhone) ? metadataPhone : null;
+}
 
 const vendorDashboardSearchSchema = z.object({
   tab: fallback(z.enum(["live", "inventory", "flash-sales", "carnet", "history"]), "live").default("live"),
@@ -192,15 +209,49 @@ function VendorDashboardPage() {
   const [hasAudioPermissionHintShown, setHasAudioPermissionHintShown] = useState(false);
   const [printOrder, setPrintOrder] = useState<DashboardOrder | null>(null);
   const receiptPrintRef = useRef<HTMLDivElement | null>(null);
-  const vendorPhoneNumber = useMemo(() => {
-    if (typeof window === "undefined") return "";
-    try {
-      const raw = window.localStorage.getItem("bzaf.vendorSession");
-      const phone = raw ? ((JSON.parse(raw) as { phoneNumber?: string }).phoneNumber ?? "") : "";
-      return phone.trim();
-    } catch {
-      return "";
-    }
+  const [vendorPhoneNumber, setVendorPhoneNumber] = useState("");
+  const [isVendorAuthReady, setIsVendorAuthReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const syncVendorIdentity = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!active) return;
+
+      const authPhone = getPhoneFromAuthenticatedUser(data.user);
+      if (authPhone) {
+        setVendorPhoneNumber(authPhone);
+        window.localStorage.setItem("bzaf.vendorSession", JSON.stringify({ phoneNumber: authPhone }));
+        setIsVendorAuthReady(true);
+        return;
+      }
+
+      try {
+        const raw = window.localStorage.getItem("bzaf.vendorSession");
+        const persistedPhone = raw ? ((JSON.parse(raw) as { phoneNumber?: string }).phoneNumber ?? "") : "";
+        setVendorPhoneNumber(MOROCCO_PHONE_REGEX.test(persistedPhone.trim()) ? persistedPhone.trim() : "");
+      } catch {
+        setVendorPhoneNumber("");
+      }
+
+      setIsVendorAuthReady(true);
+    };
+
+    void syncVendorIdentity();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const authPhone = getPhoneFromAuthenticatedUser(session?.user);
+      setVendorPhoneNumber(authPhone ?? "");
+      if (authPhone) {
+        window.localStorage.setItem("bzaf.vendorSession", JSON.stringify({ phoneNumber: authPhone }));
+      }
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   const vendorPhoneForServer = vendorPhoneNumber.length > 0 ? vendorPhoneNumber : undefined;
@@ -276,20 +327,27 @@ function VendorDashboardPage() {
   });
 
   const inventoryQuery = useQuery({
-    queryKey: ["vendor", "inventory"],
-    queryFn: () => {
-      const rawSession = typeof window !== "undefined" ? window.localStorage.getItem("bzaf.vendorSession") : null;
-      const rawPhone = rawSession ? (JSON.parse(rawSession) as { phoneNumber?: string }).phoneNumber : undefined;
-      const phoneNumber = rawPhone && rawPhone.trim().length > 0 ? rawPhone.trim() : undefined;
-      return fetchInventoryData({ data: { phoneNumber } }).then((result) => {
+    queryKey: ["vendor", "inventory", vendorPhoneForServer ?? null],
+    enabled: isVendorAuthReady,
+    queryFn: async () => {
+      try {
+        const result = await fetchInventoryData({ data: { phoneNumber: vendorPhoneForServer } });
         console.log("Fetched Master Products:", {
-          phoneNumber,
+          phoneNumber: vendorPhoneForServer,
           count: Array.isArray(result?.products) ? result.products.length : 0,
           data: result,
           error: null,
         });
         return result;
-      });
+      } catch (error) {
+        const { data: fallbackData, error: fallbackError } = await supabase.from("master_products").select("*");
+        console.log("Fallback Raw Query Test (master_products):", {
+          phoneNumber: vendorPhoneForServer,
+          count: Array.isArray(fallbackData) ? fallbackData.length : 0,
+          error: fallbackError?.message ?? null,
+        });
+        throw error;
+      }
     },
     placeholderData: (previousData) => previousData,
   });
