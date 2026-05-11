@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const measurementUnitSchema = z.enum(["Kg", "Liter", "Piece", "Pack", "Gram", "Bunch", "Tray", "Box"]);
@@ -437,42 +438,60 @@ export const importMasterProducts = createServerFn({ method: "POST" })
     }
   });
 
-function getCurrentVendorQuery(phoneNumber?: string) {
-  const query = (supabaseAdmin as any)
+function getCurrentVendorQuery(phoneNumber: string) {
+  return (supabaseAdmin as any)
     .from("vendors")
     .select("id, store_name, vendor_type, assigned_categories")
-    .eq("is_active", true);
+    .eq("is_active", true)
+    .eq("phone_number", phoneNumber)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+}
 
-  if (phoneNumber) {
-    query.eq("phone_number", phoneNumber);
+async function resolveVendorForRequest(userId?: string, phoneNumber?: string) {
+  if (userId) {
+    const { data: byUser, error: byUserError } = await (supabaseAdmin as any)
+      .from("vendors")
+      .select("id, store_name, vendor_type, assigned_categories")
+      .eq("is_active", true)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (byUserError) {
+      throw new Error(byUserError.message);
+    }
+
+    if (byUser?.id) {
+      return byUser as VendorRow;
+    }
   }
 
-  return query.order("created_at", { ascending: true }).limit(1).single();
+  if (phoneNumber) {
+    const { data: byPhone, error: byPhoneError } = await getCurrentVendorQuery(phoneNumber);
+    if (byPhoneError) {
+      throw new Error(byPhoneError.message);
+    }
+
+    if (byPhone?.id) {
+      return byPhone as VendorRow;
+    }
+  }
+
+  throw new Error("No active vendor available.");
 }
 
 export const getVendorInventoryData = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => vendorInventoryInputSchema.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
   try {
-    const { data: vendor, error: vendorError } = await getCurrentVendorQuery(data.phoneNumber);
+    const vendor = await resolveVendorForRequest(context.userId, data.phoneNumber);
     const resolvedVendorType: VendorType = (vendor?.vendor_type as VendorType | undefined) ?? "general";
     const resolvedAssignedCategories =
       resolvedVendorType === "specialized" ? ((vendor?.assigned_categories ?? []) as string[]) : [];
-
-    if (vendorError || !vendor?.id) {
-      return {
-        vendor: null,
-        products: [] as Array<{
-          id: string;
-          name: string;
-          category: ProductCategory;
-          measurementUnit: MeasurementUnit;
-          vendorProductId: string | null;
-          vendorPrice: number;
-          isAvailable: boolean;
-        }>,
-      };
-    }
 
     if (resolvedVendorType === "specialized" && resolvedAssignedCategories.length === 0) {
       return {
@@ -549,18 +568,15 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
 });
 
 export const upsertVendorInventoryItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => upsertVendorProductInputSchema.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     try {
-      const { data: vendor, error: vendorError } = await getCurrentVendorQuery(data.phoneNumber);
-
-      if (vendorError || !vendor?.id) {
-        throw new Error("No active vendor available.");
-      }
+      const vendor = await resolveVendorForRequest(context.userId, data.phoneNumber);
 
       const { error } = await (supabaseAdmin as any).from("vendor_products").upsert(
         {
-          vendor_id: (vendor as VendorRow).id,
+          vendor_id: vendor.id,
           master_product_id: data.masterProductId,
           vendor_price: data.vendorPrice,
           is_available: data.isAvailable,
@@ -582,14 +598,11 @@ export const upsertVendorInventoryItem = createServerFn({ method: "POST" })
   });
 
 export const updateVendorFlashSale = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => updateVendorFlashSaleInputSchema.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     try {
-      const { data: vendor, error: vendorError } = await getCurrentVendorQuery(data.phoneNumber);
-
-      if (vendorError || !vendor?.id) {
-        throw new Error("No active vendor available.");
-      }
+      const vendor = await resolveVendorForRequest(context.userId, data.phoneNumber);
 
       if (data.enabled) {
         if (data.flashSalePrice == null || data.flashSaleEndTime == null) {
@@ -617,7 +630,7 @@ export const updateVendorFlashSale = createServerFn({ method: "POST" })
       const { error } = await (supabaseAdmin as any)
         .from("vendor_products")
         .update(updatePayload)
-        .eq("vendor_id", (vendor as VendorRow).id)
+        .eq("vendor_id", vendor.id)
         .eq("master_product_id", data.masterProductId);
 
       if (error) {
