@@ -27,6 +27,7 @@ type CategoryRow = {
 
 type CategoryProduct = {
   id: string;
+  vendorId: string;
   product_name: string;
   name_fr: string | null;
   name_ar: string | null;
@@ -119,6 +120,7 @@ function CategoryDetailPage() {
   const addToCart = (product: (typeof filteredProducts)[number]) => {
     addCartItem({
       id: product.id,
+      vendorId: product.vendorId,
       name: product.localizedName,
       price: Number(product.price ?? 0),
       measurementUnit: product.measurement_unit,
