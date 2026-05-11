@@ -44,6 +44,17 @@ interface CommuneRow {
   name: string;
 }
 
+function normalizeVendorType(value: unknown): "general" | "specialized" {
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "specialized" || normalized === "specialised") {
+      return "specialized";
+    }
+  }
+
+  return "general";
+}
+
 const createVendorInputSchema = z.object({
   storeName: z.string().trim().min(1).max(120),
   ownerName: z.string().trim().min(1).max(120),
@@ -213,8 +224,8 @@ async function fetchVendorRecord(vendorId: string) {
     storeName: row.store_name,
     ownerName: row.owner_name,
     phoneNumber: row.phone_number,
-    vendorType: row.vendor_type ?? "general",
-    assignedCategories: row.vendor_type === "specialized" ? (row.assigned_categories ?? []) : [],
+    vendorType: normalizeVendorType(row.vendor_type),
+    assignedCategories: normalizeVendorType(row.vendor_type) === "specialized" ? (row.assigned_categories ?? []) : [],
     neighborhoodIds: vendorNeighborhoods.map((n) => n.id),
     zone: zoneFromNeighborhoods(vendorNeighborhoods, communeMap),
     status: row.is_active ? "Active" : "Offline",
@@ -255,14 +266,15 @@ export const listVendors = createServerFn({ method: "GET" }).handler(async () =>
 
   return ((vendors ?? []) as VendorRow[]).map((vendor): AdminVendorRecord => {
     const vendorNeighborhoods = neighborhoodsByVendor.get(vendor.id) ?? [];
+    const normalizedVendorType = normalizeVendorType(vendor.vendor_type);
 
     return {
       id: vendor.id,
       storeName: vendor.store_name,
       ownerName: vendor.owner_name,
       phoneNumber: vendor.phone_number,
-      vendorType: vendor.vendor_type ?? "general",
-      assignedCategories: vendor.vendor_type === "specialized" ? (vendor.assigned_categories ?? []) : [],
+      vendorType: normalizedVendorType,
+      assignedCategories: normalizedVendorType === "specialized" ? (vendor.assigned_categories ?? []) : [],
       neighborhoodIds: vendorNeighborhoods.map((neighborhood) => neighborhood.id),
       zone: zoneFromNeighborhoods(vendorNeighborhoods, communeMap),
       status: vendor.is_active ? "Active" : "Offline",
