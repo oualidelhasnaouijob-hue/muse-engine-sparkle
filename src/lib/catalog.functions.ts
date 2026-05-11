@@ -481,6 +481,17 @@ function getCurrentVendorQuery(phoneNumber: string) {
 }
 
 async function resolveVendorForRequest(userId?: string, phoneNumber?: string) {
+  if (phoneNumber) {
+    const { data: byPhone, error: byPhoneError } = await getCurrentVendorQuery(phoneNumber);
+    if (byPhoneError) {
+      throw new Error(byPhoneError.message);
+    }
+
+    if (byPhone?.id) {
+      return byPhone as VendorRow;
+    }
+  }
+
   if (userId) {
     const { data: byUser, error: byUserError } = await (supabaseAdmin as any)
       .from("vendors")
@@ -497,17 +508,6 @@ async function resolveVendorForRequest(userId?: string, phoneNumber?: string) {
 
     if (byUser?.id) {
       return byUser as VendorRow;
-    }
-  }
-
-  if (phoneNumber) {
-    const { data: byPhone, error: byPhoneError } = await getCurrentVendorQuery(phoneNumber);
-    if (byPhoneError) {
-      throw new Error(byPhoneError.message);
-    }
-
-    if (byPhone?.id) {
-      return byPhone as VendorRow;
     }
   }
 
