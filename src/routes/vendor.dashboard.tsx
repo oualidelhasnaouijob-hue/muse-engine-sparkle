@@ -163,6 +163,22 @@ function normalizeVendorType(value: unknown): "general" | "specialized" {
   return value === "specialized" || value === "specialised" ? "specialized" : "general";
 }
 
+function mapInventoryCategory(value: unknown): InventoryItem["category"] {
+  switch (value) {
+    case "Pantry":
+      return "Groceries";
+    case "Vegetables":
+    case "Fruits":
+      return "Vegetables & Fruits";
+    case "Bakery":
+      return "Bakery & Pastry";
+    case "Dairy":
+      return "Dairy & Eggs";
+    default:
+      return undefined;
+  }
+}
+
 export const Route = createFileRoute("/vendor/dashboard")({
   validateSearch: zodValidator(vendorDashboardSearchSchema),
   beforeLoad: async () => {
@@ -432,12 +448,12 @@ function VendorDashboardPage() {
 
       const masterProductRows = Array.isArray(masterProducts) ? masterProducts : [];
 
-      let vendorProductsByMasterId = new Map<string, { vendor_price: number | null; is_available: boolean | null; is_flash_sale: boolean | null; flash_sale_price: number | null; flash_sale_end_time: string | null }>();
+      let vendorProductsByMasterId = new Map<string, { vendor_price: number | null; is_available: boolean | null }>();
 
       if (vendor.id) {
         const { data: vendorProducts, error: vendorProductsError } = await supabase
           .from("vendor_products")
-          .select("master_product_id, vendor_price, is_available, is_flash_sale, flash_sale_price, flash_sale_end_time")
+          .select("master_product_id, vendor_price, is_available")
           .eq("vendor_id", vendor.id);
 
         if (vendorProductsError) {
@@ -454,14 +470,14 @@ function VendorDashboardPage() {
         return {
           id: row.id,
           name: row.product_name,
-          category: row.category,
+          category: mapInventoryCategory(row.category),
           measurementUnit: row.measurement_unit,
           imageUrl: row.image_url,
           vendorPrice: Number(linked?.vendor_price ?? 0),
           isAvailable: Boolean(linked?.is_available ?? false),
-          isFlashSale: Boolean(linked?.is_flash_sale ?? false),
-          flashSalePrice: linked?.flash_sale_price != null ? Number(linked.flash_sale_price) : null,
-          flashSaleEndTime: linked?.flash_sale_end_time ?? null,
+          isFlashSale: false,
+          flashSalePrice: null,
+          flashSaleEndTime: null,
         };
       });
 
