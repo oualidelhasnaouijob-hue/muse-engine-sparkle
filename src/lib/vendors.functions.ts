@@ -150,6 +150,28 @@ async function assignVendorNeighborhoods(vendorId: string, neighborhoodIds: stri
   }
 }
 
+async function validateAssignedCategoryIds(categoryIds: string[]) {
+  if (categoryIds.length === 0) {
+    return [] as string[];
+  }
+
+  const normalized = Array.from(new Set(categoryIds));
+  const { data, error } = await (supabaseAdmin as any).from("categories").select("id").in("id", normalized);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const validIds = new Set(((data ?? []) as Array<{ id: string }>).map((row) => row.id));
+  const invalidIds = normalized.filter((id) => !validIds.has(id));
+
+  if (invalidIds.length > 0) {
+    throw new Error(`Invalid category assignment detected: ${invalidIds.join(", ")}`);
+  }
+
+  return normalized;
+}
+
 async function fetchVendorRecord(vendorId: string) {
   const [{ data: vendor, error: vendorError }, { data: neighborhoods, error: neighborhoodsError }, { data: communes, error: communesError }] =
     await Promise.all([
@@ -259,7 +281,7 @@ export const createVendor = createServerFn({ method: "POST" })
       const normalizedVendorType = data.vendorType ?? "general";
       const normalizedAssignedCategories =
         normalizedVendorType === "specialized"
-          ? Array.from(new Set((data.assignedCategories ?? []).map((value) => value.trim()).filter(Boolean)))
+          ? await validateAssignedCategoryIds(data.assignedCategories ?? [])
           : [];
       await assertNeighborhoodsAvailable(data.neighborhoodIds);
 
@@ -302,7 +324,7 @@ export const updateVendorDetails = createServerFn({ method: "POST" })
       const normalizedVendorType = data.vendorType ?? "general";
       const normalizedAssignedCategories =
         normalizedVendorType === "specialized"
-          ? Array.from(new Set((data.assignedCategories ?? []).map((value) => value.trim()).filter(Boolean)))
+          ? await validateAssignedCategoryIds(data.assignedCategories ?? [])
           : [];
 
       const { data: updated, error } = await (supabaseAdmin as any)
