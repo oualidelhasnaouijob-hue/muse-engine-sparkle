@@ -315,6 +315,7 @@ function VendorDashboardPage() {
 
   const dashboardQuery = useQuery({
     queryKey: ["vendor", "dashboard"],
+    enabled: isVendorAuthReady,
     queryFn: () => fetchDashboardData({ data: { phoneNumber: vendorPhoneForServer } }),
     refetchInterval: 4_000,
     placeholderData: (previousData) => previousData,
@@ -354,6 +355,7 @@ function VendorDashboardPage() {
 
   const carnetQuery = useQuery({
     queryKey: ["vendor", "carnet"],
+    enabled: isVendorAuthReady,
     queryFn: () => fetchVendorCarnetData({ data: { phoneNumber: vendorPhoneForServer } }),
     refetchInterval: 5_000,
     placeholderData: (previousData) => previousData,
@@ -362,7 +364,7 @@ function VendorDashboardPage() {
   const ledgerQuery = useQuery({
     queryKey: ["vendor", "carnet", "ledger", selectedCarnetPhone],
     queryFn: () => fetchCarnetLedger({ data: { customerPhone: selectedCarnetPhone!, phoneNumber: vendorPhoneForServer } }),
-    enabled: !!selectedCarnetPhone,
+    enabled: isVendorAuthReady && !!selectedCarnetPhone,
   });
 
   const isDashboardInitialLoading = dashboardQuery.isLoading && !dashboardQuery.data;
