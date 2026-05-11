@@ -524,20 +524,7 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
     const resolvedAssignedCategories =
       resolvedVendorType === "specialized" ? normalizeAssignedCategoryIds(vendor?.assigned_categories) : [];
 
-    if (resolvedVendorType === "specialized" && resolvedAssignedCategories.length === 0) {
-      return {
-        vendor: vendor as VendorRow,
-        products: [] as Array<{
-          id: string;
-          name: string;
-          category: ProductCategory;
-          measurementUnit: MeasurementUnit;
-          vendorProductId: string | null;
-          vendorPrice: number;
-          isAvailable: boolean;
-        }>,
-      };
-    }
+    const shouldFallbackToAllProducts = resolvedVendorType === "specialized" && resolvedAssignedCategories.length === 0;
 
     const fetchMasterProducts = async (categoryIds?: string[]) => {
       const query = (supabaseAdmin as any)
@@ -554,7 +541,7 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
     };
 
     const [initialMasterResult, vendorProductsResult] = await Promise.all([
-      resolvedVendorType === "specialized"
+      resolvedVendorType === "specialized" && !shouldFallbackToAllProducts
         ? fetchMasterProducts(resolvedAssignedCategories)
         : fetchMasterProducts(),
       (supabaseAdmin as any)
@@ -571,6 +558,15 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
     if (masterError) {
       throw new Error(masterError.message);
     }
+
+    console.log("Fetched Master Products:", {
+      vendorId: vendor.id,
+      vendorType: resolvedVendorType,
+      assignedCategories: resolvedAssignedCategories,
+      fallbackToAllProducts: shouldFallbackToAllProducts,
+      count: (masterProducts ?? []).length,
+      error: masterError?.message ?? null,
+    });
 
     if (vendorProductsError) {
       throw new Error(vendorProductsError.message);
