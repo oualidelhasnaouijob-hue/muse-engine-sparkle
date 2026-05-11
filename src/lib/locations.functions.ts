@@ -33,8 +33,8 @@ type NeighborhoodRow = {
   id: string;
   name: string;
   commune_id: string;
-  delivery_fee: number;
-  vendor_id: string | null;
+  delivery_fee?: number | null;
+  vendor_id?: string | null;
 };
 
 export type ServiceZoneTree = Array<{
@@ -56,7 +56,7 @@ export const listServiceZones = createServerFn({ method: "GET" }).handler(async 
         (supabaseAdmin as any).from("communes").select("id, name").order("name", { ascending: true }),
         (supabaseAdmin as any)
           .from("neighborhoods")
-          .select("id, name, commune_id, delivery_fee, vendor_id")
+          .select("id, name, commune_id")
           .order("name", { ascending: true }),
       ]);
 
