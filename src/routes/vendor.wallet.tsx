@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -28,6 +28,12 @@ const qrPayloadSchema = z.object({
 });
 
 export const Route = createFileRoute("/vendor/wallet")({
+  beforeLoad: async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      throw redirect({ to: "/vendor/login" });
+    }
+  },
   component: VendorWalletPage,
 });
 
@@ -45,6 +51,7 @@ function VendorWalletPage() {
       return "";
     }
   }, []);
+  const vendorPhoneForServer = vendorPhoneNumber.trim().length > 0 ? vendorPhoneNumber.trim() : undefined;
 
   const fetchDashboard = useServerFn(getVendorDashboardData);
   const fetchSettlementSummary = useServerFn(getVendorSettlementSummary);
@@ -52,7 +59,7 @@ function VendorWalletPage() {
 
   const dashboardQuery = useQuery({
     queryKey: ["vendor", "dashboard"],
-    queryFn: () => fetchDashboard({ data: { phoneNumber: vendorPhoneNumber } }),
+    queryFn: () => fetchDashboard({ data: { phoneNumber: vendorPhoneForServer } }),
     refetchInterval: 4_000,
     placeholderData: (previousData) => previousData,
   });
@@ -60,9 +67,9 @@ function VendorWalletPage() {
   const vendorId = dashboardQuery.data?.vendor?.id ?? null;
 
   const settlementQuery = useQuery({
-    queryKey: ["vendor", "wallet", vendorId, vendorPhoneNumber],
-    enabled: Boolean(vendorId && vendorPhoneNumber),
-    queryFn: () => fetchSettlementSummary({ data: { phoneNumber: vendorPhoneNumber } }),
+    queryKey: ["vendor", "wallet", vendorId, vendorPhoneForServer],
+    enabled: Boolean(vendorId),
+    queryFn: () => fetchSettlementSummary({ data: { phoneNumber: vendorPhoneForServer } }),
     refetchInterval: 4_000,
   });
 
@@ -96,7 +103,7 @@ function VendorWalletPage() {
       if (!vendorId) throw new Error("Vendor session missing.");
       return settleHandover({
         data: {
-          phoneNumber: vendorPhoneNumber,
+          phoneNumber: vendorPhoneForServer,
           cyclistId,
           expectedAmount: amount,
         },
