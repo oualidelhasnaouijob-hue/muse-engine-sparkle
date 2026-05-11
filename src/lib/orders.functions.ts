@@ -44,6 +44,26 @@ const optionalMoroccoPhoneSchema = z.preprocess(
   z.string().trim().regex(/^\+212[0-9]{9}$/).optional(),
 );
 
+const MOROCCO_PHONE_REGEX = /^\+212[0-9]{9}$/;
+
+function resolveAuthenticatedPhone(claims: any): string | null {
+  const directPhone =
+    typeof claims?.phone === "string"
+      ? claims.phone.trim()
+      : typeof claims?.phone_number === "string"
+        ? claims.phone_number.trim()
+        : "";
+
+  if (MOROCCO_PHONE_REGEX.test(directPhone)) {
+    return directPhone;
+  }
+
+  const metadataPhone =
+    typeof claims?.user_metadata?.phone === "string" ? claims.user_metadata.phone.trim() : "";
+
+  return MOROCCO_PHONE_REGEX.test(metadataPhone) ? metadataPhone : null;
+}
+
 const vendorDashboardInputSchema = z.object({
   phoneNumber: optionalMoroccoPhoneSchema,
 });
@@ -657,13 +677,23 @@ export const settleCyclistCashHandover = createServerFn({ method: "POST" })
   });
 
 export const upsertCustomerProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => upsertCustomerProfileInputSchema.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     try {
+      const verifiedPhoneNumber = resolveAuthenticatedPhone((context as any).claims);
+      if (!verifiedPhoneNumber) {
+        throw new Error("Authenticated phone number is missing.");
+      }
+
+      if (verifiedPhoneNumber !== data.phoneNumber) {
+        throw new Error("Phone number does not match authenticated session.");
+      }
+
       const { data: profileRow, error: profileLookupError } = await (supabaseAdmin as any)
         .from("profiles")
         .select("id")
-        .eq("phone", data.phoneNumber)
+        .eq("phone", verifiedPhoneNumber)
         .maybeSingle();
 
       if (profileLookupError) {
@@ -673,7 +703,7 @@ export const upsertCustomerProfile = createServerFn({ method: "POST" })
       let profileId = (profileRow as { id?: string } | null)?.id ?? null;
 
       if (!profileId) {
-        const phoneSlug = data.phoneNumber.replace(/\D/g, "");
+        const phoneSlug = verifiedPhoneNumber.replace(/\D/g, "");
         const syntheticEmail = `customer-${phoneSlug}@checkout.local`;
         const syntheticPassword = `${crypto.randomUUID()}A!1`;
 
@@ -683,7 +713,7 @@ export const upsertCustomerProfile = createServerFn({ method: "POST" })
           email_confirm: true,
           user_metadata: {
             name: data.fullName,
-            phone: data.phoneNumber,
+            phone: verifiedPhoneNumber,
           },
         });
 
@@ -719,7 +749,7 @@ export const upsertCustomerProfile = createServerFn({ method: "POST" })
       const { error: profileUpsertError } = await (supabaseAdmin as any).from("profiles").upsert(
         {
           id: profileId,
-          phone: data.phoneNumber,
+          phone: verifiedPhoneNumber,
           full_name: data.fullName,
           address: data.address,
           neighborhood_id: data.neighborhoodId,
@@ -738,7 +768,7 @@ export const upsertCustomerProfile = createServerFn({ method: "POST" })
       const { error: legacyError } = await (supabaseAdmin as any).from("customers").upsert(
         {
           user_id: profileId,
-          phone_number: data.phoneNumber,
+          phone_number: verifiedPhoneNumber,
           full_name: data.fullName,
           saved_instructions: data.savedInstructions ?? null,
           neighborhood_id: data.neighborhoodId,
