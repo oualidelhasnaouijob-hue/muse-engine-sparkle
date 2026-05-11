@@ -33,12 +33,23 @@ const createCustomerOrderInputSchema = z.object({
     .optional(),
 });
 
+const optionalMoroccoPhoneSchema = z.preprocess(
+  (value) => {
+    if (typeof value !== "string") {
+      return value;
+    }
+    const trimmed = value.trim();
+    return trimmed.length === 0 ? undefined : trimmed;
+  },
+  z.string().trim().regex(/^\+212[0-9]{9}$/).optional(),
+);
+
 const vendorDashboardInputSchema = z.object({
-  phoneNumber: z.string().trim().regex(/^\+212[0-9]{9}$/),
+  phoneNumber: optionalMoroccoPhoneSchema,
 });
 
 const updateOrderStatusInputSchema = z.object({
-  phoneNumber: z.string().trim().regex(/^\+212[0-9]{9}$/),
+  phoneNumber: optionalMoroccoPhoneSchema,
   orderId: z.string().uuid(),
   nextStatus: z.enum(["preparing", "ready"]),
 });
