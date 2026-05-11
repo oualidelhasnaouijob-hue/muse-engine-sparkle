@@ -47,7 +47,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState as AppEmptyState } from "@/components/ui/empty-state";
-import { getVendorInventoryData, updateVendorFlashSale, upsertVendorInventoryItem } from "@/lib/catalog.functions";
+import { updateVendorFlashSale, upsertVendorInventoryItem } from "@/lib/catalog.functions";
 import {
   getCarnetCustomerLedger,
   getVendorCarnetData,
@@ -145,6 +145,39 @@ type InventoryItem = {
   flashSalePrice: number | null;
   flashSaleEndTime: string | null;
 };
+
+type InventoryVendorProfile = {
+  id: string | null;
+  store_name: string | null;
+  phone_number: string | null;
+  vendor_type: "general" | "specialized";
+  assigned_categories: string[];
+};
+
+type InventoryQueryResult = {
+  vendor: InventoryVendorProfile;
+  products: InventoryItem[];
+};
+
+function normalizeVendorType(value: unknown): "general" | "specialized" {
+  return value === "specialized" || value === "specialised" ? "specialized" : "general";
+}
+
+function mapInventoryCategory(value: unknown): InventoryItem["category"] {
+  switch (value) {
+    case "Pantry":
+      return "Groceries";
+    case "Vegetables":
+    case "Fruits":
+      return "Vegetables & Fruits";
+    case "Bakery":
+      return "Bakery & Pastry";
+    case "Dairy":
+      return "Dairy & Eggs";
+    default:
+      return undefined;
+  }
+}
 
 export const Route = createFileRoute("/vendor/dashboard")({
   validateSearch: zodValidator(vendorDashboardSearchSchema),
@@ -258,7 +291,6 @@ function VendorDashboardPage() {
 
   const fetchDashboardData = useServerFn(getVendorDashboardData);
   const fetchInvoiceSettings = useServerFn(getInvoiceSettings);
-  const fetchInventoryData = useServerFn(getVendorInventoryData);
   const saveInventoryItem = useServerFn(upsertVendorInventoryItem);
   const saveFlashSale = useServerFn(updateVendorFlashSale);
   const updateStatus = useServerFn(updateVendorOrderStatus);
@@ -330,25 +362,126 @@ function VendorDashboardPage() {
   const inventoryQuery = useQuery({
     queryKey: ["vendor", "inventory", vendorPhoneForServer ?? null],
     enabled: isVendorAuthReady,
-    queryFn: async () => {
-      try {
-        const result = await fetchInventoryData({ data: { phoneNumber: vendorPhoneForServer } });
-        console.log("Fetched Master Products:", {
-          phoneNumber: vendorPhoneForServer,
-          count: Array.isArray(result?.products) ? result.products.length : 0,
-          data: result,
-          error: null,
-        });
-        return result;
-      } catch (error) {
-        const { data: fallbackData, error: fallbackError } = await supabase.from("master_products").select("*");
-        console.log("Fallback Raw Query Test (master_products):", {
-          phoneNumber: vendorPhoneForServer,
-          count: Array.isArray(fallbackData) ? fallbackData.length : 0,
-          error: fallbackError?.message ?? null,
-        });
-        throw error;
+    queryFn: async (): Promise<InventoryQueryResult> => {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) {
+        throw new Error(sessionError.message);
       }
+
+      const user = sessionData.session?.user;
+      if (!user) {
+        throw new Error("Authentication session not found.");
+      }
+
+      const authPhone = getPhoneFromAuthenticatedUser(user);
+      const userId = user.id;
+
+      let vendorRow: {
+        id: string;
+        store_name: string | null;
+        phone_number: string | null;
+        vendor_type: string | null;
+        assigned_categories: string[] | null;
+      } | null = null;
+
+      if (authPhone) {
+        const { data, error } = await supabase
+          .from("vendors")
+          .select("id, store_name, phone_number, vendor_type, assigned_categories")
+          .eq("is_active", true)
+          .eq("phone_number", authPhone)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (error) {
+          console.warn("Vendor lookup by phone failed, falling back to general vendor type:", error.message);
+        } else {
+          vendorRow = data;
+        }
+      }
+
+      if (!vendorRow && userId) {
+        const { data, error } = await supabase
+          .from("vendors")
+          .select("id, store_name, phone_number, vendor_type, assigned_categories")
+          .eq("is_active", true)
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (error) {
+          console.warn("Vendor lookup by user id failed, falling back to general vendor type:", error.message);
+        } else {
+          vendorRow = data;
+        }
+      }
+
+      const vendorType = normalizeVendorType(vendorRow?.vendor_type);
+      const assignedCategories = Array.isArray(vendorRow?.assigned_categories)
+        ? vendorRow.assigned_categories.filter((value): value is string => typeof value === "string" && value.length > 0)
+        : [];
+
+      const vendor: InventoryVendorProfile = {
+        id: vendorRow?.id ?? null,
+        store_name: vendorRow?.store_name ?? null,
+        phone_number: vendorRow?.phone_number ?? authPhone ?? null,
+        vendor_type: vendorType,
+        assigned_categories: vendorType === "specialized" ? assignedCategories : [],
+      };
+
+      let masterProductsQuery = supabase
+        .from("master_products")
+        .select("id, product_name, category, measurement_unit, image_url, category_id")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false });
+
+      if (vendor.vendor_type === "specialized" && vendor.assigned_categories.length > 0) {
+        masterProductsQuery = masterProductsQuery.in("category_id", vendor.assigned_categories);
+      }
+
+      const { data: masterProducts, error: masterProductsError } = await masterProductsQuery;
+      if (masterProductsError) {
+        throw new Error(masterProductsError.message);
+      }
+
+      const masterProductRows = Array.isArray(masterProducts) ? masterProducts : [];
+
+      let vendorProductsByMasterId = new Map<string, { vendor_price: number | null; is_available: boolean | null }>();
+
+      if (vendor.id) {
+        const { data: vendorProducts, error: vendorProductsError } = await supabase
+          .from("vendor_products")
+          .select("master_product_id, vendor_price, is_available")
+          .eq("vendor_id", vendor.id);
+
+        if (vendorProductsError) {
+          throw new Error(vendorProductsError.message);
+        }
+
+        vendorProductsByMasterId = new Map(
+          (vendorProducts ?? []).map((row) => [row.master_product_id, row]),
+        );
+      }
+
+      const products: InventoryItem[] = masterProductRows.map((row) => {
+        const linked = vendorProductsByMasterId.get(row.id);
+        return {
+          id: row.id,
+          name: row.product_name,
+          category: mapInventoryCategory(row.category),
+          measurementUnit: row.measurement_unit,
+          imageUrl: row.image_url,
+          vendorPrice: Number(linked?.vendor_price ?? 0),
+          isAvailable: Boolean(linked?.is_available ?? false),
+          isFlashSale: false,
+          flashSalePrice: null,
+          flashSaleEndTime: null,
+        };
+      });
+
+      return { vendor, products };
     },
     placeholderData: (previousData) => previousData,
   });
