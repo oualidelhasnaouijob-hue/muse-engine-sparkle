@@ -16,6 +16,7 @@ import {
 } from "@/lib/morocco-phone";
 import { useServerFn } from "@tanstack/react-start";
 import { ADMIN_PHONE, persistRoleSession } from "@/lib/operational-auth";
+import { supabase } from "@/integrations/supabase/client";
 
 type AdminLoginStep = "phone" | "otp";
 
@@ -125,6 +126,19 @@ function AdminLoginPage() {
         setOtpCode("");
         triggerOtpErrorVisual();
         return;
+      }
+
+      if (!verified.auth?.email || !verified.auth?.password) {
+        throw new Error("Authentication payload missing.");
+      }
+
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: verified.auth.email,
+        password: verified.auth.password,
+      });
+
+      if (signInError) {
+        throw new Error(signInError.message);
       }
 
       if (phoneForOtp === AUTHORIZED_ADMIN_PHONE) {

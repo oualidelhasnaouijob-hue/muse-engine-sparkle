@@ -17,6 +17,7 @@ import {
 } from "@/lib/morocco-phone";
 import { persistRoleSession } from "@/lib/operational-auth";
 import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
 
 const OTP_WEBHOOK_URL = "https://n8n.srv961724.hstgr.cloud/webhook/otpwtss";
 const CYCLIST_SESSION_STORAGE_KEY = "bzaf.cyclistSession";
@@ -129,6 +130,19 @@ function CyclistLoginPage() {
         setOtpCode("");
         triggerOtpErrorVisual();
         return;
+      }
+
+      if (!verified.auth?.email || !verified.auth?.password) {
+        throw new Error("Authentication payload missing.");
+      }
+
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: verified.auth.email,
+        password: verified.auth.password,
+      });
+
+      if (signInError) {
+        throw new Error(signInError.message);
       }
 
       const cyclist = await fetchCyclistByPhone({ data: { phoneNumber: phoneForOtp } });
