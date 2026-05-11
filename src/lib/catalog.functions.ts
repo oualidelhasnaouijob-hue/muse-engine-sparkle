@@ -167,6 +167,18 @@ type VendorType = "general" | "specialized";
 const vendorTypeSchema = z.enum(["general", "specialized"]);
 
 function normalizeVendorType(value: unknown): VendorType {
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+
+    if (normalized === "specialized" || normalized === "specialised") {
+      return "specialized";
+    }
+
+    if (normalized === "general") {
+      return "general";
+    }
+  }
+
   const parsed = vendorTypeSchema.safeParse(value);
   return parsed.success ? parsed.data : "general";
 }
