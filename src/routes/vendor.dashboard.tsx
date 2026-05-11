@@ -1227,6 +1227,7 @@ function VendorDashboardPage() {
                 drafts={inventoryDraft}
                 isLoading={isInventoryInitialLoading}
                 errorMessage={inventoryErrorMessage}
+                debugError={inventoryQuery.error}
                 userPhone={vendorPhoneForServer ?? ""}
                 vendorType={inventoryQuery.data?.vendor?.vendor_type ?? null}
                 isSavingInventoryFor={isSavingInventoryFor}
@@ -2064,6 +2065,7 @@ function StoreInventoryView({
   drafts,
   isLoading,
   errorMessage,
+  debugError,
   userPhone,
   vendorType,
   isSavingInventoryFor,
@@ -2075,6 +2077,7 @@ function StoreInventoryView({
   drafts: Record<string, { vendorPrice: string; isAvailable: boolean }>;
   isLoading: boolean;
   errorMessage: string | null;
+  debugError: unknown;
   userPhone: string;
   vendorType: string | null;
   isSavingInventoryFor: string | null;
@@ -2124,8 +2127,8 @@ function StoreInventoryView({
         <h2 className="text-base font-semibold text-foreground">Store Inventory</h2>
         <p className="text-xs text-muted-foreground">Set your live prices and control product availability instantly.</p>
       </div>
-      <div className="mb-3 bg-red-100 p-2 text-xs text-red-900">
-        DEBUG | Phone: {userPhone || "EMPTY"} | Vendor Type: {vendorType || "LOADING"} | DB Status: {errorMessage ? errorMessage : "OK"}
+      <div className="mb-3 bg-red-100 p-2 text-xs">
+        DEBUG | Phone: {userPhone || "EMPTY"} | Vendor Type: {vendorType || "LOADING"} | DB Status: {debugError instanceof Error ? debugError.message : "OK"}
       </div>
 
       {errorMessage ? (
