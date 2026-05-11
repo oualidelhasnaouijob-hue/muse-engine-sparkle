@@ -56,7 +56,7 @@ export const listServiceZones = createServerFn({ method: "GET" }).handler(async 
         (supabaseAdmin as any).from("communes").select("id, name").order("name", { ascending: true }),
         (supabaseAdmin as any)
           .from("neighborhoods")
-          .select("id, name, commune_id")
+          .select("id, name, commune_id, delivery_fee, vendor_id")
           .order("name", { ascending: true }),
       ]);
 
