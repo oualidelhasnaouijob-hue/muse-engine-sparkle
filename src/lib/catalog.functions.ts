@@ -164,6 +164,21 @@ type VendorRow = {
 
 type VendorType = "general" | "specialized";
 
+const vendorTypeSchema = z.enum(["general", "specialized"]);
+
+function normalizeVendorType(value: unknown): VendorType {
+  const parsed = vendorTypeSchema.safeParse(value);
+  return parsed.success ? parsed.data : "general";
+}
+
+function normalizeAssignedCategoryIds(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.filter((entry): entry is string => typeof entry === "string" && z.string().uuid().safeParse(entry).success);
+}
+
 async function getNeighborhoodVendorIds(neighborhoodId: string) {
   const { data: neighborhood, error: neighborhoodError } = await (supabaseAdmin as any)
     .from("neighborhoods")
@@ -505,9 +520,9 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
   try {
     const vendor = await resolveVendorForRequest(context.userId, data.phoneNumber);
-    const resolvedVendorType: VendorType = (vendor?.vendor_type as VendorType | undefined) ?? "general";
+    const resolvedVendorType = normalizeVendorType(vendor?.vendor_type);
     const resolvedAssignedCategories =
-      resolvedVendorType === "specialized" ? ((vendor?.assigned_categories ?? []) as string[]) : [];
+      resolvedVendorType === "specialized" ? normalizeAssignedCategoryIds(vendor?.assigned_categories) : [];
 
     if (resolvedVendorType === "specialized" && resolvedAssignedCategories.length === 0) {
       return {
