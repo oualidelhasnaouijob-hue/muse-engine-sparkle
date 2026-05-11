@@ -209,15 +209,6 @@ const initialAdminOrders: Array<{
   status: "new" | "preparing" | "ready" | "delivering" | "delivered" | "cancelled";
 }> = [];
 const measurementUnits: MeasurementUnit[] = ["Kg", "Liter", "Piece", "Pack", "Gram", "Bunch", "Tray", "Box"];
-const specializationOptions = [
-  "Groceries",
-  "Vegetables & Fruits",
-  "Meat & Poultry",
-  "Bakery & Pastry",
-  "Dairy & Eggs",
-  "Drinks & Water",
-  "Cleaning Supplies",
-] as const;
 const masterProductFormSchema = z.object({
   name: z.string().trim().min(1),
   nameFr: z.string().trim().min(1),
@@ -703,6 +694,11 @@ function AdminPage() {
       return;
     }
 
+    if (manageVendorForm.vendorType === "specialized" && manageVendorForm.assignedCategories.length === 0) {
+      toast.error("Please assign at least one category for specialized vendors.");
+      return;
+    }
+
     setIsUpdatingVendorDetails(true);
     try {
       await saveVendorDetails({
@@ -737,6 +733,11 @@ function AdminPage() {
       !isValidMoroccoPhone(normalizedPhone)
     ) {
       toast.error("Please complete all vendor fields.");
+      return;
+    }
+
+    if (vendorForm.vendorType === "specialized" && vendorForm.assignedCategories.length === 0) {
+      toast.error("Please assign at least one category for specialized vendors.");
       return;
     }
 
@@ -2030,6 +2031,60 @@ function AdminPage() {
                 />
               </div>
             </div>
+
+              <div className="space-y-2">
+                <label htmlFor="vendor-type" className="text-sm font-medium text-foreground">
+                  Vendor Type
+                </label>
+                <select
+                  id="vendor-type"
+                  value={vendorForm.vendorType}
+                  onChange={(event) =>
+                    setVendorForm((current) => ({
+                      ...current,
+                      vendorType: event.target.value as "general" | "specialized",
+                      assignedCategories: event.target.value === "specialized" ? current.assignedCategories : [],
+                    }))
+                  }
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                >
+                  <option value="general">General</option>
+                  <option value="specialized">Specialized</option>
+                </select>
+              </div>
+
+              {vendorForm.vendorType === "specialized" ? (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground">Assigned Categories</label>
+                  <div className="max-h-52 space-y-2 overflow-y-auto rounded-md border border-input bg-background p-3">
+                    {activeCategories.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No active categories available.</p>
+                    ) : (
+                      activeCategories.map((category) => {
+                        const isChecked = vendorForm.assignedCategories.includes(category.id);
+                        return (
+                          <label key={category.id} className="flex items-center gap-2 rounded-md border border-border px-2.5 py-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={(event) =>
+                                setVendorForm((current) => {
+                                  const set = new Set(current.assignedCategories);
+                                  if (event.target.checked) set.add(category.id);
+                                  else set.delete(category.id);
+                                  return { ...current, assignedCategories: Array.from(set) };
+                                })
+                              }
+                              className="h-4 w-4 accent-primary"
+                            />
+                            <span className="text-foreground">{category.name_en}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              ) : null}
           </div>
 
           <div className="px-6 py-5">
@@ -2092,6 +2147,58 @@ function AdminPage() {
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2 sm:col-span-2">
+                    <label htmlFor="manage-vendor-type" className="text-sm font-medium text-foreground">Vendor Type</label>
+                    <select
+                      id="manage-vendor-type"
+                      value={manageVendorForm.vendorType}
+                      onChange={(event) =>
+                        setManageVendorForm((current) => ({
+                          ...current,
+                          vendorType: event.target.value as "general" | "specialized",
+                          assignedCategories: event.target.value === "specialized" ? current.assignedCategories : [],
+                        }))
+                      }
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                    >
+                      <option value="general">General</option>
+                      <option value="specialized">Specialized</option>
+                    </select>
+                  </div>
+
+                  {manageVendorForm.vendorType === "specialized" ? (
+                    <div className="space-y-2 sm:col-span-2">
+                      <label className="text-sm font-medium text-foreground">Assigned Categories</label>
+                      <div className="max-h-52 space-y-2 overflow-y-auto rounded-md border border-input bg-background p-3">
+                        {activeCategories.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">No active categories available.</p>
+                        ) : (
+                          activeCategories.map((category) => {
+                            const isChecked = manageVendorForm.assignedCategories.includes(category.id);
+                            return (
+                              <label key={category.id} className="flex items-center gap-2 rounded-md border border-border px-2.5 py-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={(event) =>
+                                    setManageVendorForm((current) => {
+                                      const set = new Set(current.assignedCategories);
+                                      if (event.target.checked) set.add(category.id);
+                                      else set.delete(category.id);
+                                      return { ...current, assignedCategories: Array.from(set) };
+                                    })
+                                  }
+                                  className="h-4 w-4 accent-primary"
+                                />
+                                <span className="text-foreground">{category.name_en}</span>
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+
                   <div className="space-y-2">
                     <label htmlFor="manage-vendor-commune" className="text-sm font-medium text-foreground">Jamaa Tourabiya</label>
                     <select
