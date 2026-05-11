@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const orderItemSchema = z.object({
@@ -93,6 +94,23 @@ async function resolveVendorByPhone(phoneNumber: string) {
     .select("id, store_name, phone_number")
     .eq("phone_number", phoneNumber)
     .eq("is_active", true)
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !vendor?.id) {
+    throw new Error("Vendor session is invalid.");
+  }
+
+  return vendor as VendorRow;
+}
+
+async function resolveVendorByUserId(userId: string) {
+  const { data: vendor, error } = await (supabaseAdmin as any)
+    .from("vendors")
+    .select("id, store_name, phone_number")
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
@@ -293,10 +311,11 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
   });
 
 export const getVendorDashboardData = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => vendorDashboardInputSchema.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ context }) => {
   try {
-    const vendor = await resolveVendorByPhone(data.phoneNumber);
+    const vendor = await resolveVendorByUserId(context.userId);
 
     const { data: orders, error: ordersError } = await (supabaseAdmin as any)
       .from("orders")
@@ -371,10 +390,11 @@ export const getVendorDashboardData = createServerFn({ method: "POST" })
 });
 
 export const updateVendorOrderStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => updateOrderStatusInputSchema.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     try {
-      const vendor = await resolveVendorByPhone(data.phoneNumber);
+      const vendor = await resolveVendorByUserId(context.userId);
       const { data: order, error: orderError } = await (supabaseAdmin as any)
         .from("orders")
         .select("id, status")
@@ -412,10 +432,11 @@ export const updateVendorOrderStatus = createServerFn({ method: "POST" })
   });
 
 export const getVendorSettlementSummary = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => vendorSettlementSummaryInputSchema.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ context }) => {
     try {
-      const vendor = await resolveVendorByPhone(data.phoneNumber);
+      const vendor = await resolveVendorByUserId(context.userId);
       const [
         { data: pendingRows, error: pendingError },
         { data: receivedRows, error: receivedError },
@@ -493,10 +514,11 @@ export const getVendorSettlementSummary = createServerFn({ method: "POST" })
   });
 
 export const settleCyclistCashHandover = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input) => settleCyclistCashHandoverInputSchema.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     try {
-      const vendor = await resolveVendorByPhone(data.phoneNumber);
+      const vendor = await resolveVendorByUserId(context.userId);
       const { data: pendingRows, error: pendingError } = await (supabaseAdmin as any)
         .from("orders")
         .select("id, total_price, delivery_fee, payment_method")

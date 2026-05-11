@@ -101,7 +101,80 @@ export const verifyOtpCode = createServerFn({ method: "POST" })
         throw new Error(deleteError.message);
       }
 
-      return { verified: true as const };
+      const phoneSlug = data.phoneNumber.replace(/\D/g, "");
+      const syntheticEmail = `user-${phoneSlug}@otp.local`;
+      const sessionPassword = `${crypto.randomUUID()}A!1`;
+
+      const { data: profile, error: profileError } = await (supabaseAdmin as any)
+        .from("profiles")
+        .select("id")
+        .eq("phone", data.phoneNumber)
+        .maybeSingle();
+
+      if (profileError) {
+        throw new Error(profileError.message);
+      }
+
+      let userId = (profile as { id?: string } | null)?.id ?? null;
+
+      if (!userId) {
+        const { data: createdUserData, error: createUserError } = await (supabaseAdmin as any).auth.admin.createUser({
+          email: syntheticEmail,
+          email_confirm: true,
+          password: sessionPassword,
+          user_metadata: {
+            phone: data.phoneNumber,
+          },
+        });
+
+        if (createUserError || !createdUserData?.user?.id) {
+          throw new Error(createUserError?.message ?? "Failed to initialize authenticated user.");
+        }
+
+        userId = createdUserData.user.id;
+      }
+
+      const { error: ensureProfileError } = await (supabaseAdmin as any)
+        .from("profiles")
+        .upsert(
+          {
+            id: userId,
+            phone: data.phoneNumber,
+          },
+          { onConflict: "id", ignoreDuplicates: false },
+        );
+
+      if (ensureProfileError) {
+        throw new Error(ensureProfileError.message);
+      }
+
+      const { error: rotatePasswordError } = await (supabaseAdmin as any).auth.admin.updateUserById(userId, {
+        email: syntheticEmail,
+        email_confirm: true,
+        password: sessionPassword,
+        user_metadata: {
+          phone: data.phoneNumber,
+        },
+      });
+
+      if (rotatePasswordError) {
+        throw new Error(rotatePasswordError.message);
+      }
+
+      await Promise.all([
+        (supabaseAdmin as any).from("vendors").update({ user_id: userId }).eq("phone_number", data.phoneNumber),
+        (supabaseAdmin as any).from("cyclists").update({ user_id: userId }).eq("phone_number", data.phoneNumber),
+        (supabaseAdmin as any).from("admin_identities").update({ user_id: userId }).eq("phone_number", data.phoneNumber),
+      ]);
+
+      return {
+        verified: true as const,
+        auth: {
+          email: syntheticEmail,
+          password: sessionPassword,
+          userId,
+        },
+      };
     } catch (error) {
       console.error("verifyOtpCode failed:", error);
       throw new Error("Failed to verify OTP code.");
