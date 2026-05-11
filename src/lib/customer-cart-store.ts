@@ -14,7 +14,7 @@ export type CustomerCartItem = {
   quantity: number;
 };
 
-type AddCartInput = Omit<CustomerCartItem, "quantity">;
+type AddCartInput = Omit<CustomerCartItem, "quantity" | "cartLineId">;
 
 type CustomerCartState = {
   items: CustomerCartItem[];
