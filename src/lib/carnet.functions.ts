@@ -4,10 +4,20 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const moroccoPhoneSchema = z.string().trim().regex(/^\+212[0-9]{9}$/);
+const optionalMoroccoPhoneSchema = z.preprocess(
+  (value) => {
+    if (typeof value !== "string") {
+      return value;
+    }
+    const trimmed = value.trim();
+    return trimmed.length === 0 ? undefined : trimmed;
+  },
+  moroccoPhoneSchema.optional(),
+);
 const customerCinSchema = z.string().trim().regex(/^[A-Za-z0-9-]{4,30}$/);
 
 const upsertCarnetCustomerInputSchema = z.object({
-  phoneNumber: moroccoPhoneSchema.optional(),
+  phoneNumber: optionalMoroccoPhoneSchema,
   customerPhone: moroccoPhoneSchema,
   maxLimit: z.number().min(0).max(100000),
   customerName: z.string().trim().min(1).max(120).optional(),
@@ -15,7 +25,7 @@ const upsertCarnetCustomerInputSchema = z.object({
 });
 
 const clearCarnetDebtInputSchema = z.object({
-  phoneNumber: moroccoPhoneSchema.optional(),
+  phoneNumber: optionalMoroccoPhoneSchema,
   customerPhone: moroccoPhoneSchema,
 });
 
@@ -26,12 +36,12 @@ const getCheckoutPaymentOptionsInputSchema = z.object({
 });
 
 const lookupCustomerByPhoneInputSchema = z.object({
-  phoneNumber: moroccoPhoneSchema.optional(),
+  phoneNumber: optionalMoroccoPhoneSchema,
   customerPhone: moroccoPhoneSchema,
 });
 
 const verifyAndAddVendorCarnetCustomerInputSchema = z.object({
-  phoneNumber: moroccoPhoneSchema.optional(),
+  phoneNumber: optionalMoroccoPhoneSchema,
   customerPhone: moroccoPhoneSchema,
   maxLimit: z.number().min(0).max(100000),
   customerName: z.string().trim().min(1).max(120).optional(),
@@ -41,15 +51,15 @@ const verifyAndAddVendorCarnetCustomerInputSchema = z.object({
 
 const getCarnetCustomerLedgerInputSchema = z.object({
   customerPhone: moroccoPhoneSchema,
-  phoneNumber: moroccoPhoneSchema.optional(),
+  phoneNumber: optionalMoroccoPhoneSchema,
 });
 
 const vendorSessionInputSchema = z.object({
-  phoneNumber: moroccoPhoneSchema.optional(),
+  phoneNumber: optionalMoroccoPhoneSchema,
 });
 
 const recordVendorCarnetPaymentInputSchema = z.object({
-  phoneNumber: moroccoPhoneSchema.optional(),
+  phoneNumber: optionalMoroccoPhoneSchema,
   customerPhone: moroccoPhoneSchema,
   amountPaid: z.number().positive().max(100000),
 });
