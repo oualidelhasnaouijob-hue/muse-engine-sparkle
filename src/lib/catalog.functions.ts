@@ -539,24 +539,34 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
       };
     }
 
-    const masterProductsQuery = (supabaseAdmin as any)
-      .from("master_products")
-      .select("id, product_name, name_fr, name_ar, category_id, category, measurement_unit, image_url, created_at")
-      .eq("is_active", true)
-      .order("created_at", { ascending: false });
+    const fetchMasterProducts = async (categoryIds?: string[]) => {
+      const query = (supabaseAdmin as any)
+        .from("master_products")
+        .select("id, product_name, name_fr, name_ar, category_id, category, measurement_unit, image_url, created_at")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false });
 
-    if (resolvedVendorType === "specialized") {
-      masterProductsQuery.in("category_id", resolvedAssignedCategories);
-    }
+      if (categoryIds && categoryIds.length > 0) {
+        query.in("category_id", categoryIds);
+      }
 
-    const [{ data: masterProducts, error: masterError }, { data: vendorProducts, error: vendorProductsError }] =
-      await Promise.all([
-        masterProductsQuery,
-        (supabaseAdmin as any)
-          .from("vendor_products")
-          .select("id, master_product_id, vendor_price, is_available, is_flash_sale, flash_sale_price, flash_sale_end_time")
-          .eq("vendor_id", vendor.id),
-      ]);
+      return query;
+    };
+
+    const [initialMasterResult, vendorProductsResult] = await Promise.all([
+      resolvedVendorType === "specialized"
+        ? fetchMasterProducts(resolvedAssignedCategories)
+        : fetchMasterProducts(),
+      (supabaseAdmin as any)
+        .from("vendor_products")
+        .select("id, master_product_id, vendor_price, is_available, is_flash_sale, flash_sale_price, flash_sale_end_time")
+        .eq("vendor_id", vendor.id),
+    ]);
+
+    let masterProducts = initialMasterResult.data as MasterProductRow[] | null;
+    const masterError = initialMasterResult.error;
+    const vendorProducts = vendorProductsResult.data as VendorProductRow[] | null;
+    const vendorProductsError = vendorProductsResult.error;
 
     if (masterError) {
       throw new Error(masterError.message);
@@ -566,8 +576,16 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
       throw new Error(vendorProductsError.message);
     }
 
+    if (resolvedVendorType === "specialized" && resolvedAssignedCategories.length > 0 && (masterProducts ?? []).length === 0) {
+      const { data: fallbackMasterProducts, error: fallbackMasterError } = await fetchMasterProducts();
+      if (fallbackMasterError) {
+        throw new Error(fallbackMasterError.message);
+      }
+      masterProducts = (fallbackMasterProducts ?? []) as MasterProductRow[];
+    }
+
     const vendorMap = new Map<string, VendorProductRow>(
-      ((vendorProducts ?? []) as VendorProductRow[]).map((row) => [row.master_product_id, row]),
+      (vendorProducts ?? []).map((row) => [row.master_product_id, row]),
     );
 
     return {
