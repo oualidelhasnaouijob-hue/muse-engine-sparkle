@@ -60,6 +60,25 @@ const archiveMasterProductInputSchema = z.object({
   id: z.string().uuid(),
 });
 
+const importMasterProductsInputSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(140),
+        nameFr: z.string().trim().min(1).max(140).optional(),
+        nameAr: z.string().trim().min(1).max(140).optional(),
+        categoryId: z.string().uuid().optional(),
+        categoryName: z.string().trim().min(1).max(140).optional(),
+        measurementUnit: measurementUnitSchema.optional(),
+        unitId: z.string().trim().min(1).max(40).optional(),
+        popularityScore: z.number().int().min(0).max(1_000_000).optional(),
+        imageUrl: z.string().url().max(2000).nullable().optional(),
+      }),
+    )
+    .min(1)
+    .max(1000),
+});
+
 const customerCatalogInputSchema = z.object({
   neighborhoodId: z.string().uuid(),
   page: z.number().int().min(1).default(1),
@@ -321,6 +340,90 @@ export const archiveMasterProduct = createServerFn({ method: "POST" })
     } catch (error) {
       console.error("archiveMasterProduct failed:", error);
       throw new Error("Failed to archive master product.");
+    }
+  });
+
+export const importMasterProducts = createServerFn({ method: "POST" })
+  .inputValidator((input) => importMasterProductsInputSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const { data: categories, error: categoriesError } = await (supabaseAdmin as any)
+        .from("categories")
+        .select("id, name_en, name_fr, name_ar");
+
+      if (categoriesError) {
+        throw new Error(categoriesError.message);
+      }
+
+      const categoryById = new Map<string, string>();
+      const categoryByName = new Map<string, string>();
+      for (const category of (categories ?? []) as Array<{ id: string; name_en: string; name_fr: string | null; name_ar: string | null }>) {
+        categoryById.set(category.id, category.id);
+        categoryByName.set(category.name_en.trim().toLowerCase(), category.id);
+        if (category.name_fr) categoryByName.set(category.name_fr.trim().toLowerCase(), category.id);
+        if (category.name_ar) categoryByName.set(category.name_ar.trim().toLowerCase(), category.id);
+      }
+
+      const unitAliasMap = new Map<string, MeasurementUnit>([
+        ["kg", "Kg"],
+        ["liter", "Liter"],
+        ["piece", "Piece"],
+        ["pack", "Pack"],
+        ["gram", "Gram"],
+        ["bunch", "Bunch"],
+        ["tray", "Tray"],
+        ["box", "Box"],
+      ]);
+
+      const errors: Array<{ row: number; reason: string }> = [];
+      const records = data.rows
+        .map((row, index) => {
+          const resolvedCategoryId = row.categoryId
+            ? categoryById.get(row.categoryId)
+            : row.categoryName
+              ? categoryByName.get(row.categoryName.trim().toLowerCase())
+              : null;
+
+          if (!resolvedCategoryId) {
+            errors.push({ row: index + 1, reason: "category_id/category name could not be resolved" });
+            return null;
+          }
+
+          const resolvedUnit = row.measurementUnit ?? unitAliasMap.get((row.unitId ?? "").trim().toLowerCase());
+          if (!resolvedUnit) {
+            errors.push({ row: index + 1, reason: "unit_id/measurement unit is invalid" });
+            return null;
+          }
+
+          return {
+            product_name: row.name.trim(),
+            name_fr: (row.nameFr ?? row.name).trim(),
+            name_ar: (row.nameAr ?? row.name).trim(),
+            category_id: resolvedCategoryId,
+            measurement_unit: resolvedUnit,
+            popularity_score: row.popularityScore ?? 0,
+            image_url: row.imageUrl ?? null,
+            is_active: true,
+          };
+        })
+        .filter((value): value is NonNullable<typeof value> => value !== null);
+
+      if (errors.length > 0) {
+        throw new Error(`Import validation failed: ${JSON.stringify(errors.slice(0, 20))}`);
+      }
+
+      const { error } = await (supabaseAdmin as any).from("master_products").upsert(records, {
+        onConflict: "product_name",
+      });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      return { ok: true, imported: records.length };
+    } catch (error) {
+      console.error("importMasterProducts failed:", error);
+      throw createDbError(error, "Failed to import master products.");
     }
   });
 
