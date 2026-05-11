@@ -427,5 +427,5 @@ export const listCategoryMasterProducts = createServerFn({ method: "POST" })
       });
     }
 
-    return Array.from(deduped.values()) as Array<MasterProductRow & { price: number }>;
+    return Array.from(deduped.values()) as Array<MasterProductRow & { vendorId: string; price: number }>;
   });

@@ -18,6 +18,7 @@ type AppLanguage = "en" | "fr" | "ar";
 
 type FlashDealProduct = {
   id: string;
+  vendorId: string;
   name: string;
   nameFr: string | null;
   nameAr: string | null;
@@ -114,6 +115,7 @@ function FlashDealsPage() {
                   onClick={() => {
                     addCartItem({
                       id: deal.id,
+                      vendorId: deal.vendorId,
                       name: deal.localizedName,
                       price: Number(deal.flashSalePrice ?? 0),
                       measurementUnit: deal.measurementUnit,
