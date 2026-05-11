@@ -1225,6 +1225,8 @@ function VendorDashboardPage() {
                 drafts={inventoryDraft}
                 isLoading={isInventoryInitialLoading}
                 errorMessage={inventoryErrorMessage}
+                userPhone={vendorPhoneForServer ?? ""}
+                vendorType={inventoryQuery.data?.vendor?.vendor_type ?? null}
                 isSavingInventoryFor={isSavingInventoryFor}
                 onDraftChange={setInventoryDraft}
                 onSave={handleSaveInventoryItem}
@@ -2060,6 +2062,8 @@ function StoreInventoryView({
   drafts,
   isLoading,
   errorMessage,
+  userPhone,
+  vendorType,
   isSavingInventoryFor,
   onDraftChange,
   onSave,
@@ -2069,6 +2073,8 @@ function StoreInventoryView({
   drafts: Record<string, { vendorPrice: string; isAvailable: boolean }>;
   isLoading: boolean;
   errorMessage: string | null;
+  userPhone: string;
+  vendorType: string | null;
   isSavingInventoryFor: string | null;
   onDraftChange: Dispatch<SetStateAction<Record<string, { vendorPrice: string; isAvailable: boolean }>>>;
   onSave: (item: InventoryItem) => Promise<void>;
@@ -2115,6 +2121,9 @@ function StoreInventoryView({
       <div className="mb-4">
         <h2 className="text-base font-semibold text-foreground">Store Inventory</h2>
         <p className="text-xs text-muted-foreground">Set your live prices and control product availability instantly.</p>
+      </div>
+      <div className="mb-3 bg-red-100 p-2 text-xs text-red-900">
+        DEBUG | Phone: {userPhone || "EMPTY"} | Vendor Type: {vendorType || "LOADING"} | DB Status: {errorMessage ? errorMessage : "OK"}
       </div>
 
       {errorMessage ? (
