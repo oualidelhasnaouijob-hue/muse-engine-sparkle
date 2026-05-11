@@ -124,23 +124,6 @@ type VendorRow = {
 type VendorType = "general" | "specialized";
 
 async function getNeighborhoodVendorIds(neighborhoodId: string) {
-  const { data: zoneRows, error: zonesError } = await (supabaseAdmin as any)
-    .from("vendor_service_zones")
-    .select("vendor_id")
-    .eq("neighborhood_id", neighborhoodId);
-
-  if (zonesError) {
-    throw new Error(zonesError.message);
-  }
-
-  const mappedVendorIds = ((zoneRows ?? []) as Array<{ vendor_id: string | null }>)
-    .map((row) => row.vendor_id)
-    .filter((value): value is string => Boolean(value));
-
-  if (mappedVendorIds.length > 0) {
-    return Array.from(new Set(mappedVendorIds));
-  }
-
   const { data: neighborhood, error: neighborhoodError } = await (supabaseAdmin as any)
     .from("neighborhoods")
     .select("vendor_id")
@@ -400,7 +383,7 @@ export const getVendorInventoryData = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false });
 
     if (resolvedVendorType === "specialized") {
-      masterProductsQuery.in("category", resolvedAssignedCategories);
+      masterProductsQuery.in("category_id", resolvedAssignedCategories);
     }
 
     const [{ data: masterProducts, error: masterError }, { data: vendorProducts, error: vendorProductsError }] =
