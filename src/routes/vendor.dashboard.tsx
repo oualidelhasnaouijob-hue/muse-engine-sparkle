@@ -746,7 +746,7 @@ function VendorDashboardPage() {
         };
       });
 
-      await updateStatus({ data: { phoneNumber: vendorPhoneNumber, orderId, nextStatus: "preparing" } });
+      await updateStatus({ data: { phoneNumber: vendorPhoneForServer, orderId, nextStatus: "preparing" } });
       await dashboardQuery.refetch();
       toast.success("Order moved to preparing.");
     } catch (error) {
@@ -775,7 +775,7 @@ function VendorDashboardPage() {
         };
       });
 
-      await updateStatus({ data: { phoneNumber: vendorPhoneNumber, orderId, nextStatus: "ready" } });
+      await updateStatus({ data: { phoneNumber: vendorPhoneForServer, orderId, nextStatus: "ready" } });
       await dashboardQuery.refetch();
       toast.success("Order marked as ready.");
 
@@ -807,7 +807,7 @@ function VendorDashboardPage() {
       setIsSavingInventoryFor(item.id);
       await saveInventoryItem({
         data: {
-          phoneNumber: vendorPhoneNumber,
+          phoneNumber: vendorPhoneForServer,
           masterProductId: item.id,
           vendorPrice,
           isAvailable,
@@ -896,7 +896,7 @@ function VendorDashboardPage() {
       setIsSavingFlashFor(item.id);
       await saveFlashSale({
         data: {
-          phoneNumber: vendorPhoneNumber,
+          phoneNumber: vendorPhoneForServer,
           masterProductId: item.id,
           enabled: draft.enabled,
           flashSalePrice: draft.enabled ? numericFlashPrice : null,
