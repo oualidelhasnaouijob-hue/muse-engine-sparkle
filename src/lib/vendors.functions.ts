@@ -49,7 +49,7 @@ const createVendorInputSchema = z.object({
   ownerName: z.string().trim().min(1).max(120),
   phoneNumber: z.string().trim().min(1).max(20),
   vendorType: z.enum(["general", "specialized"]).default("general"),
-  assignedCategories: z.array(z.string()).default([]),
+  assignedCategories: z.array(z.string().uuid()).default([]),
   neighborhoodIds: z.array(z.string().uuid()).min(1),
   isActive: z.boolean(),
 });
@@ -60,7 +60,7 @@ const updateVendorDetailsInputSchema = z.object({
   ownerName: z.string().trim().min(1).max(120),
   phoneNumber: z.string().trim().regex(/^\+212[0-9]{9}$/),
   vendorType: z.enum(["general", "specialized"]).default("general"),
-  assignedCategories: z.array(z.string()).default([]),
+  assignedCategories: z.array(z.string().uuid()).default([]),
   neighborhoodIds: z.array(z.string().uuid()).min(1),
 });
 
