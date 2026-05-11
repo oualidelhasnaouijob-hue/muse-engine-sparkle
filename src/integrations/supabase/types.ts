@@ -342,35 +342,55 @@ export type Database = {
       master_products: {
         Row: {
           category: Database["public"]["Enums"]["product_category"]
+          category_id: string | null
           created_at: string
           id: string
           image_url: string | null
           is_active: boolean
           measurement_unit: Database["public"]["Enums"]["measurement_unit"]
+          name_ar: string | null
+          name_fr: string | null
+          popularity_score: number
           product_name: string
           updated_at: string
         }
         Insert: {
           category: Database["public"]["Enums"]["product_category"]
+          category_id?: string | null
           created_at?: string
           id?: string
           image_url?: string | null
           is_active?: boolean
           measurement_unit: Database["public"]["Enums"]["measurement_unit"]
+          name_ar?: string | null
+          name_fr?: string | null
+          popularity_score?: number
           product_name: string
           updated_at?: string
         }
         Update: {
           category?: Database["public"]["Enums"]["product_category"]
+          category_id?: string | null
           created_at?: string
           id?: string
           image_url?: string | null
           is_active?: boolean
           measurement_unit?: Database["public"]["Enums"]["measurement_unit"]
+          name_ar?: string | null
+          name_fr?: string | null
+          popularity_score?: number
           product_name?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "master_products_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       neighborhoods: {
         Row: {
@@ -425,6 +445,7 @@ export type Database = {
           customer_user_id: string
           cyclist_id: string | null
           delivered_at: string | null
+          delivery_fee: number
           delivery_notes: string
           id: string
           item_count: number
@@ -443,6 +464,7 @@ export type Database = {
           customer_user_id: string
           cyclist_id?: string | null
           delivered_at?: string | null
+          delivery_fee?: number
           delivery_notes?: string
           id?: string
           item_count?: number
@@ -461,6 +483,7 @@ export type Database = {
           customer_user_id?: string
           cyclist_id?: string | null
           delivered_at?: string | null
+          delivery_fee?: number
           delivery_notes?: string
           id?: string
           item_count?: number
@@ -526,29 +549,35 @@ export type Database = {
       }
       profiles: {
         Row: {
+          address: string | null
           avatar_url: string | null
           created_at: string
           display_name: string | null
           full_name: string | null
           id: string
+          phone: string | null
           preferred_language: string
           updated_at: string
         }
         Insert: {
+          address?: string | null
           avatar_url?: string | null
           created_at?: string
           display_name?: string | null
           full_name?: string | null
           id: string
+          phone?: string | null
           preferred_language?: string
           updated_at?: string
         }
         Update: {
+          address?: string | null
           avatar_url?: string | null
           created_at?: string
           display_name?: string | null
           full_name?: string | null
           id?: string
+          phone?: string | null
           preferred_language?: string
           updated_at?: string
         }
@@ -750,6 +779,7 @@ export type Database = {
       }
       vendors: {
         Row: {
+          assigned_categories: string[]
           created_at: string
           id: string
           is_active: boolean
@@ -759,8 +789,10 @@ export type Database = {
           store_name: string
           updated_at: string
           user_id: string | null
+          vendor_type: string
         }
         Insert: {
+          assigned_categories?: string[]
           created_at?: string
           id?: string
           is_active?: boolean
@@ -770,8 +802,10 @@ export type Database = {
           store_name: string
           updated_at?: string
           user_id?: string | null
+          vendor_type?: string
         }
         Update: {
+          assigned_categories?: string[]
           created_at?: string
           id?: string
           is_active?: boolean
@@ -781,6 +815,7 @@ export type Database = {
           store_name?: string
           updated_at?: string
           user_id?: string | null
+          vendor_type?: string
         }
         Relationships: [
           {
