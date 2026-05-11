@@ -14,7 +14,775 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      announcements: {
+        Row: {
+          bg_color: string | null
+          content: string
+          content_ar: string | null
+          content_fr: string | null
+          created_at: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          link_url: string | null
+          sort_order: number
+          text_color: string | null
+          updated_at: string
+        }
+        Insert: {
+          bg_color?: string | null
+          content: string
+          content_ar?: string | null
+          content_fr?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          link_url?: string | null
+          sort_order?: number
+          text_color?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bg_color?: string | null
+          content?: string
+          content_ar?: string | null
+          content_fr?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          link_url?: string | null
+          sort_order?: number
+          text_color?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      carnet_payments: {
+        Row: {
+          amount_paid: number
+          created_at: string
+          customer_phone: string
+          id: string
+          vendor_id: string
+        }
+        Insert: {
+          amount_paid: number
+          created_at?: string
+          customer_phone: string
+          id?: string
+          vendor_id: string
+        }
+        Update: {
+          amount_paid?: number
+          created_at?: string
+          customer_phone?: string
+          id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carnet_payments_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      categories: {
+        Row: {
+          accent_color: string | null
+          created_at: string
+          icon_name: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          name_ar: string | null
+          name_en: string
+          name_fr: string | null
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          accent_color?: string | null
+          created_at?: string
+          icon_name?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          name_ar?: string | null
+          name_en: string
+          name_fr?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          accent_color?: string | null
+          created_at?: string
+          icon_name?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          name_ar?: string | null
+          name_en?: string
+          name_fr?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      communes: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      customers: {
+        Row: {
+          created_at: string
+          full_name: string | null
+          id: string
+          neighborhood_id: string | null
+          phone_number: string | null
+          saved_instructions: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          neighborhood_id?: string | null
+          phone_number?: string | null
+          saved_instructions?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          neighborhood_id?: string | null
+          phone_number?: string | null
+          saved_instructions?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customers_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "neighborhoods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cyclist_coverage: {
+        Row: {
+          created_at: string
+          cyclist_id: string
+          id: string
+          neighborhood_id: string
+        }
+        Insert: {
+          created_at?: string
+          cyclist_id: string
+          id?: string
+          neighborhood_id: string
+        }
+        Update: {
+          created_at?: string
+          cyclist_id?: string
+          id?: string
+          neighborhood_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cyclist_coverage_cyclist_id_fkey"
+            columns: ["cyclist_id"]
+            isOneToOne: false
+            referencedRelation: "cyclists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cyclist_coverage_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "neighborhoods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cyclists: {
+        Row: {
+          created_at: string
+          full_name: string
+          id: string
+          is_active: boolean
+          phone_number: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          full_name: string
+          id?: string
+          is_active?: boolean
+          phone_number: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          full_name?: string
+          id?: string
+          is_active?: boolean
+          phone_number?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cyclists_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      global_settings: {
+        Row: {
+          created_at: string
+          free_delivery_threshold: number
+          global_delivery_fee: number
+          id: string
+          marketplace_active: boolean
+          minimum_order_amount: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          free_delivery_threshold?: number
+          global_delivery_fee?: number
+          id?: string
+          marketplace_active?: boolean
+          minimum_order_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          free_delivery_threshold?: number
+          global_delivery_fee?: number
+          id?: string
+          marketplace_active?: boolean
+          minimum_order_amount?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      invoice_settings: {
+        Row: {
+          address: string | null
+          created_at: string
+          footer_message: string | null
+          id: string
+          phone: string | null
+          store_name: string | null
+          tax_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          footer_message?: string | null
+          id?: string
+          phone?: string | null
+          store_name?: string | null
+          tax_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          footer_message?: string | null
+          id?: string
+          phone?: string | null
+          store_name?: string | null
+          tax_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      master_products: {
+        Row: {
+          category: Database["public"]["Enums"]["product_category"]
+          created_at: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          measurement_unit: Database["public"]["Enums"]["measurement_unit"]
+          product_name: string
+          updated_at: string
+        }
+        Insert: {
+          category: Database["public"]["Enums"]["product_category"]
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          measurement_unit: Database["public"]["Enums"]["measurement_unit"]
+          product_name: string
+          updated_at?: string
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["product_category"]
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          measurement_unit?: Database["public"]["Enums"]["measurement_unit"]
+          product_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      neighborhoods: {
+        Row: {
+          commune_id: string
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          commune_id: string
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          commune_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "neighborhoods_commune_id_fkey"
+            columns: ["commune_id"]
+            isOneToOne: false
+            referencedRelation: "communes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          created_at: string
+          customer_name: string
+          customer_phone: string | null
+          customer_user_id: string
+          cyclist_id: string | null
+          delivered_at: string | null
+          delivery_notes: string
+          id: string
+          item_count: number
+          neighborhood_id: string | null
+          order_items: Json
+          payment_method: Database["public"]["Enums"]["payment_method"]
+          status: Database["public"]["Enums"]["order_status"]
+          total_price: number
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          created_at?: string
+          customer_name: string
+          customer_phone?: string | null
+          customer_user_id: string
+          cyclist_id?: string | null
+          delivered_at?: string | null
+          delivery_notes?: string
+          id?: string
+          item_count?: number
+          neighborhood_id?: string | null
+          order_items?: Json
+          payment_method?: Database["public"]["Enums"]["payment_method"]
+          status?: Database["public"]["Enums"]["order_status"]
+          total_price?: number
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          customer_name?: string
+          customer_phone?: string | null
+          customer_user_id?: string
+          cyclist_id?: string | null
+          delivered_at?: string | null
+          delivery_notes?: string
+          id?: string
+          item_count?: number
+          neighborhood_id?: string | null
+          order_items?: Json
+          payment_method?: Database["public"]["Enums"]["payment_method"]
+          status?: Database["public"]["Enums"]["order_status"]
+          total_price?: number
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_customer_user_id_fkey"
+            columns: ["customer_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_cyclist_id_fkey"
+            columns: ["cyclist_id"]
+            isOneToOne: false
+            referencedRelation: "cyclists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "neighborhoods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      otp_requests: {
+        Row: {
+          created_at: string
+          id: string
+          otp_code: string
+          phone_number: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          otp_code: string
+          phone_number: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          otp_code?: string
+          phone_number?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+          preferred_language: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id: string
+          preferred_language?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          preferred_language?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      site_ads: {
+        Row: {
+          bg_color: string | null
+          content: string
+          content_ar: string | null
+          content_fr: string | null
+          created_at: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          link_url: string | null
+          sort_order: number
+          text_color: string | null
+          updated_at: string
+        }
+        Insert: {
+          bg_color?: string | null
+          content: string
+          content_ar?: string | null
+          content_fr?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          link_url?: string | null
+          sort_order?: number
+          text_color?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bg_color?: string | null
+          content?: string
+          content_ar?: string | null
+          content_fr?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          link_url?: string | null
+          sort_order?: number
+          text_color?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vendor_carnet: {
+        Row: {
+          created_at: string
+          current_debt: number
+          customer_cin: string | null
+          customer_name: string | null
+          customer_phone: string
+          id: string
+          max_limit: number
+          status: string
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          created_at?: string
+          current_debt?: number
+          customer_cin?: string | null
+          customer_name?: string | null
+          customer_phone: string
+          id?: string
+          max_limit?: number
+          status?: string
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          current_debt?: number
+          customer_cin?: string | null
+          customer_name?: string | null
+          customer_phone?: string
+          id?: string
+          max_limit?: number
+          status?: string
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_carnet_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_products: {
+        Row: {
+          created_at: string
+          id: string
+          is_available: boolean
+          master_product_id: string
+          updated_at: string
+          vendor_id: string
+          vendor_price: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_available?: boolean
+          master_product_id: string
+          updated_at?: string
+          vendor_id: string
+          vendor_price?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_available?: boolean
+          master_product_id?: string
+          updated_at?: string
+          vendor_id?: string
+          vendor_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_products_master_product_id_fkey"
+            columns: ["master_product_id"]
+            isOneToOne: false
+            referencedRelation: "master_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_products_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_service_zones: {
+        Row: {
+          created_at: string
+          id: string
+          neighborhood_id: string
+          vendor_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          neighborhood_id: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          neighborhood_id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_service_zones_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "neighborhoods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_service_zones_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendors: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          neighborhood_id: string | null
+          owner_name: string | null
+          phone_number: string
+          store_name: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          neighborhood_id?: string | null
+          owner_name?: string | null
+          phone_number: string
+          store_name: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          neighborhood_id?: string | null
+          owner_name?: string | null
+          phone_number?: string
+          store_name?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendors_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "neighborhoods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendors_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +791,17 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "moderator" | "user"
+      measurement_unit: "Kg" | "Liter" | "Piece" | "Pack"
+      order_status:
+        | "new"
+        | "preparing"
+        | "ready"
+        | "delivering"
+        | "delivered"
+        | "cancelled"
+      payment_method: "COD" | "Carnet"
+      product_category: "Vegetables" | "Fruits" | "Dairy" | "Bakery" | "Pantry"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +928,19 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+      measurement_unit: ["Kg", "Liter", "Piece", "Pack"],
+      order_status: [
+        "new",
+        "preparing",
+        "ready",
+        "delivering",
+        "delivered",
+        "cancelled",
+      ],
+      payment_method: ["COD", "Carnet"],
+      product_category: ["Vegetables", "Fruits", "Dairy", "Bakery", "Pantry"],
+    },
   },
 } as const
