@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -131,6 +131,12 @@ type InventoryItem = {
 
 export const Route = createFileRoute("/vendor/dashboard")({
   validateSearch: zodValidator(vendorDashboardSearchSchema),
+  beforeLoad: async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      throw redirect({ to: "/vendor/login" });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Vendor Dashboard | Bzaf Fresh" },
@@ -746,7 +752,7 @@ function VendorDashboardPage() {
         };
       });
 
-      await updateStatus({ data: { phoneNumber: vendorPhoneNumber, orderId, nextStatus: "preparing" } });
+      await updateStatus({ data: { phoneNumber: vendorPhoneForServer, orderId, nextStatus: "preparing" } });
       await dashboardQuery.refetch();
       toast.success("Order moved to preparing.");
     } catch (error) {
@@ -775,7 +781,7 @@ function VendorDashboardPage() {
         };
       });
 
-      await updateStatus({ data: { phoneNumber: vendorPhoneNumber, orderId, nextStatus: "ready" } });
+      await updateStatus({ data: { phoneNumber: vendorPhoneForServer, orderId, nextStatus: "ready" } });
       await dashboardQuery.refetch();
       toast.success("Order marked as ready.");
 
@@ -807,7 +813,7 @@ function VendorDashboardPage() {
       setIsSavingInventoryFor(item.id);
       await saveInventoryItem({
         data: {
-          phoneNumber: vendorPhoneNumber,
+          phoneNumber: vendorPhoneForServer,
           masterProductId: item.id,
           vendorPrice,
           isAvailable,
@@ -896,7 +902,7 @@ function VendorDashboardPage() {
       setIsSavingFlashFor(item.id);
       await saveFlashSale({
         data: {
-          phoneNumber: vendorPhoneNumber,
+          phoneNumber: vendorPhoneForServer,
           masterProductId: item.id,
           enabled: draft.enabled,
           flashSalePrice: draft.enabled ? numericFlashPrice : null,
