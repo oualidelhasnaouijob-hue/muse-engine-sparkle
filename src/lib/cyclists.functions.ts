@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const moroccoPhoneSchema = z.string().trim().regex(/^\+212[0-9]{9}$/);
@@ -89,6 +90,22 @@ type OrderRow = {
   delivered_at?: string | null;
   vendor_settlement_status?: "pending" | "settled";
 };
+
+async function resolveCyclistByUserId(userId: string) {
+  const { data: cyclist, error } = await (supabaseAdmin as any)
+    .from("cyclists")
+    .select("id, full_name, phone_number, is_active")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error || !cyclist?.id) {
+    throw new Error("Cyclist session is invalid.");
+  }
+
+  return cyclist as { id: string; full_name: string; phone_number: string; is_active: boolean };
+}
 
 type CustomerRow = {
   phone_number: string;
