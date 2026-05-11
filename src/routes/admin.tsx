@@ -2021,6 +2021,60 @@ function AdminPage() {
                 />
               </div>
             </div>
+
+              <div className="space-y-2">
+                <label htmlFor="vendor-type" className="text-sm font-medium text-foreground">
+                  Vendor Type
+                </label>
+                <select
+                  id="vendor-type"
+                  value={vendorForm.vendorType}
+                  onChange={(event) =>
+                    setVendorForm((current) => ({
+                      ...current,
+                      vendorType: event.target.value as "general" | "specialized",
+                      assignedCategories: event.target.value === "specialized" ? current.assignedCategories : [],
+                    }))
+                  }
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                >
+                  <option value="general">General</option>
+                  <option value="specialized">Specialized</option>
+                </select>
+              </div>
+
+              {vendorForm.vendorType === "specialized" ? (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground">Assigned Categories</label>
+                  <div className="max-h-52 space-y-2 overflow-y-auto rounded-md border border-input bg-background p-3">
+                    {activeCategories.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No active categories available.</p>
+                    ) : (
+                      activeCategories.map((category) => {
+                        const isChecked = vendorForm.assignedCategories.includes(category.id);
+                        return (
+                          <label key={category.id} className="flex items-center gap-2 rounded-md border border-border px-2.5 py-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={(event) =>
+                                setVendorForm((current) => {
+                                  const set = new Set(current.assignedCategories);
+                                  if (event.target.checked) set.add(category.id);
+                                  else set.delete(category.id);
+                                  return { ...current, assignedCategories: Array.from(set) };
+                                })
+                              }
+                              className="h-4 w-4 accent-primary"
+                            />
+                            <span className="text-foreground">{category.name_en}</span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              ) : null}
           </div>
 
           <div className="px-6 py-5">
