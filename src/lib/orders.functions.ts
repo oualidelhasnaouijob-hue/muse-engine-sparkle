@@ -67,11 +67,11 @@ const getCustomerOrdersInputSchema = z.object({
 });
 
 const vendorSettlementSummaryInputSchema = z.object({
-  phoneNumber: z.string().trim().regex(/^\+212[0-9]{9}$/),
+  phoneNumber: optionalMoroccoPhoneSchema,
 });
 
 const settleCyclistCashHandoverInputSchema = z.object({
-  phoneNumber: z.string().trim().regex(/^\+212[0-9]{9}$/),
+  phoneNumber: optionalMoroccoPhoneSchema,
   cyclistId: z.string().uuid(),
   expectedAmount: z.number(),
 });
