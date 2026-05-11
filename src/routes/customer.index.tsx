@@ -201,6 +201,23 @@ type CheckoutStep = "details" | "success";
 const LOCATION_STORAGE_KEY = "bzaf_fresh_location";
 const CUSTOMER_SESSION_STORAGE_KEY = "bzaf.customerSession";
 const OTP_WEBHOOK_URL = "https://n8n.srv961724.hstgr.cloud/webhook/otpwtss";
+const MOROCCO_PHONE_REGEX = /^\+212[0-9]{9}$/;
+
+function getPhoneFromAuthenticatedUser(user: any): string | null {
+  const directPhone =
+    typeof user?.phone === "string"
+      ? user.phone.trim()
+      : typeof user?.phone_number === "string"
+        ? user.phone_number.trim()
+        : "";
+
+  if (MOROCCO_PHONE_REGEX.test(directPhone)) {
+    return directPhone;
+  }
+
+  const metadataPhone = typeof user?.user_metadata?.phone === "string" ? user.user_metadata.phone.trim() : "";
+  return MOROCCO_PHONE_REGEX.test(metadataPhone) ? metadataPhone : null;
+}
 
 type PersistedLocation = {
   communeId: string;
@@ -618,19 +635,62 @@ function Index() {
   }, [flashDeals, flashNowMs]);
 
   useEffect(() => {
-    const persistedCustomerSession = localStorage.getItem(CUSTOMER_SESSION_STORAGE_KEY);
-    if (!persistedCustomerSession) {
-      return;
-    }
+    let active = true;
 
-    try {
-      const parsed = JSON.parse(persistedCustomerSession) as CustomerSession;
-      if (typeof parsed?.phoneNumber === "string" && /^\+212[0-9]{9}$/.test(parsed.phoneNumber)) {
-        setCustomerSession({ phoneNumber: parsed.phoneNumber });
+    const syncSessionFromAuth = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!active) return;
+
+      const authPhone = getPhoneFromAuthenticatedUser(data.user);
+      if (authPhone) {
+        const nextSession = { phoneNumber: authPhone } satisfies CustomerSession;
+        setCustomerSession(nextSession);
+        localStorage.setItem(CUSTOMER_SESSION_STORAGE_KEY, JSON.stringify(nextSession));
+        return;
       }
-    } catch {
-      localStorage.removeItem(CUSTOMER_SESSION_STORAGE_KEY);
-    }
+
+      const persistedCustomerSession = localStorage.getItem(CUSTOMER_SESSION_STORAGE_KEY);
+      if (!persistedCustomerSession) {
+        setCustomerSession(null);
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(persistedCustomerSession) as CustomerSession;
+        if (typeof parsed?.phoneNumber === "string" && MOROCCO_PHONE_REGEX.test(parsed.phoneNumber)) {
+          setCustomerSession({ phoneNumber: parsed.phoneNumber });
+          return;
+        }
+
+        localStorage.removeItem(CUSTOMER_SESSION_STORAGE_KEY);
+        setCustomerSession(null);
+      } catch {
+        localStorage.removeItem(CUSTOMER_SESSION_STORAGE_KEY);
+        setCustomerSession(null);
+      }
+    };
+
+    void syncSessionFromAuth();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const authPhone = getPhoneFromAuthenticatedUser(session?.user);
+      if (authPhone) {
+        const nextSession = { phoneNumber: authPhone } satisfies CustomerSession;
+        setCustomerSession(nextSession);
+        localStorage.setItem(CUSTOMER_SESSION_STORAGE_KEY, JSON.stringify(nextSession));
+        return;
+      }
+
+      if (!session?.user) {
+        localStorage.removeItem(CUSTOMER_SESSION_STORAGE_KEY);
+        setCustomerSession(null);
+      }
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -780,6 +840,19 @@ function Index() {
       if (!verification.verified) {
         toast.error("Wrong Code");
         return;
+      }
+
+      if (!verification.auth?.email || !verification.auth?.password) {
+        throw new Error("Authentication payload missing.");
+      }
+
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: verification.auth.email,
+        password: verification.auth.password,
+      });
+
+      if (signInError) {
+        throw new Error(signInError.message);
       }
 
       const session = {
