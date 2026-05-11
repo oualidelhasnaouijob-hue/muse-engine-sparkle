@@ -15,6 +15,27 @@ const productCategorySchema = z.enum([
   "Cleaning Supplies",
 ]);
 
+const masterProductsDbCategorySchema = z.enum(["Vegetables", "Fruits", "Dairy", "Bakery", "Pantry"]);
+
+const CATEGORY_TO_MASTER_PRODUCTS_ENUM: Record<z.infer<typeof productCategorySchema>, z.infer<typeof masterProductsDbCategorySchema>> = {
+  Groceries: "Pantry",
+  "Vegetables & Fruits": "Vegetables",
+  "Meat & Poultry": "Pantry",
+  "Bakery & Pastry": "Bakery",
+  "Dairy & Eggs": "Dairy",
+  "Drinks & Water": "Pantry",
+  "Cleaning Supplies": "Pantry",
+};
+
+function resolveMasterProductsCategory(categoryNameEn: string) {
+  const uiCategory = productCategorySchema.safeParse(categoryNameEn);
+  if (!uiCategory.success) {
+    throw new Error(`Selected category '${categoryNameEn}' is not supported by catalog categories.`);
+  }
+
+  return masterProductsDbCategorySchema.parse(CATEGORY_TO_MASTER_PRODUCTS_ENUM[uiCategory.data]);
+}
+
 const vendorInventoryInputSchema = z.object({
   phoneNumber: z.string().trim().regex(/^\+212[0-9]{9}$/).optional(),
 });
@@ -193,10 +214,7 @@ export const createMasterProduct = createServerFn({ method: "POST" })
         throw createDbError(categoryError ?? new Error("Invalid category selected."), "Invalid category selected.");
       }
 
-      const parsedCategory = productCategorySchema.safeParse(categoryRow.name_en);
-      if (!parsedCategory.success) {
-        throw new Error(`Selected category '${categoryRow.name_en}' is not supported by master_products.category enum.`);
-      }
+      const resolvedCategory = resolveMasterProductsCategory(categoryRow.name_en);
 
       const { data: inserted, error } = await (supabaseAdmin as any)
         .from("master_products")
@@ -205,7 +223,7 @@ export const createMasterProduct = createServerFn({ method: "POST" })
           name_fr: data.nameFr,
           name_ar: data.nameAr,
           category_id: data.categoryId,
-          category: parsedCategory.data,
+          category: resolvedCategory,
           measurement_unit: data.measurementUnit,
           popularity_score: data.popularityScore,
           image_url: data.imageUrl,
@@ -289,10 +307,7 @@ export const updateMasterProduct = createServerFn({ method: "POST" })
         throw createDbError(categoryError ?? new Error("Invalid category selected."), "Invalid category selected.");
       }
 
-      const parsedCategory = productCategorySchema.safeParse(categoryRow.name_en);
-      if (!parsedCategory.success) {
-        throw new Error(`Selected category '${categoryRow.name_en}' is not supported by master_products.category enum.`);
-      }
+      const resolvedCategory = resolveMasterProductsCategory(categoryRow.name_en);
 
       const { data: updated, error } = await (supabaseAdmin as any)
         .from("master_products")
@@ -301,7 +316,7 @@ export const updateMasterProduct = createServerFn({ method: "POST" })
           name_fr: data.nameFr,
           name_ar: data.nameAr,
           category_id: data.categoryId,
-          category: parsedCategory.data,
+          category: resolvedCategory,
           measurement_unit: data.measurementUnit,
           popularity_score: data.popularityScore,
           image_url: data.imageUrl,
@@ -393,11 +408,12 @@ export const importMasterProducts = createServerFn({ method: "POST" })
           }
 
           const categoryName = categoryNameById.get(resolvedCategoryId);
-          const parsedCategory = categoryName ? productCategorySchema.safeParse(categoryName) : null;
-          if (!parsedCategory || !parsedCategory.success) {
+          if (!categoryName) {
             errors.push({ row: index + 1, reason: "category does not match master_products enum" });
             return null;
           }
+
+          const resolvedCategory = resolveMasterProductsCategory(categoryName);
 
           const resolvedUnit = row.measurementUnit ?? unitAliasMap.get((row.unitId ?? "").trim().toLowerCase());
           if (!resolvedUnit) {
@@ -410,7 +426,7 @@ export const importMasterProducts = createServerFn({ method: "POST" })
             name_fr: (row.nameFr ?? row.name).trim(),
             name_ar: (row.nameAr ?? row.name).trim(),
             category_id: resolvedCategoryId,
-            category: parsedCategory.data,
+            category: resolvedCategory,
             measurement_unit: resolvedUnit,
             popularity_score: row.popularityScore ?? 0,
             image_url: row.imageUrl ?? null,
