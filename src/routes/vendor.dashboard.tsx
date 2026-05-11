@@ -377,7 +377,7 @@ function VendorDashboardPage() {
     }
 
     if (inventoryQuery.isFetched) {
-      return "general";
+      return "UNRESOLVED";
     }
 
     return null;
@@ -475,6 +475,32 @@ function VendorDashboardPage() {
       void supabase.removeChannel(channel);
     };
   }, [queryClient]);
+
+  useEffect(() => {
+    if (!isVendorAuthReady || !vendorPhoneForServer) {
+      return;
+    }
+
+    const channel = supabase
+      .channel(`vendor-dashboard-vendor-profile-${vendorPhoneForServer}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "vendors",
+          filter: `phone_number=eq.${vendorPhoneForServer}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["vendor", "inventory", vendorPhoneForServer] });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [isVendorAuthReady, queryClient, vendorPhoneForServer]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setTimeTick(Date.now()), 60_000);
