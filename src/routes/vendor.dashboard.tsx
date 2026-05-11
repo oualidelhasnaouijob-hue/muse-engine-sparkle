@@ -291,6 +291,7 @@ function VendorDashboardPage() {
 
   const isDashboardInitialLoading = dashboardQuery.isLoading && !dashboardQuery.data;
   const isInventoryInitialLoading = inventoryQuery.isLoading && !inventoryQuery.data;
+  const inventoryErrorMessage = inventoryQuery.error instanceof Error ? inventoryQuery.error.message : null;
   const isCarnetInitialLoading = carnetQuery.isLoading && !carnetQuery.data;
   const isLedgerInitialLoading = ledgerQuery.isLoading && !ledgerQuery.data;
 
@@ -1147,6 +1148,7 @@ function VendorDashboardPage() {
                 items={inventoryItems}
                 drafts={inventoryDraft}
                 isLoading={isInventoryInitialLoading}
+                errorMessage={inventoryErrorMessage}
                 isSavingInventoryFor={isSavingInventoryFor}
                 onDraftChange={setInventoryDraft}
                 onSave={handleSaveInventoryItem}
@@ -1981,6 +1983,7 @@ function StoreInventoryView({
   items,
   drafts,
   isLoading,
+  errorMessage,
   isSavingInventoryFor,
   onDraftChange,
   onSave,
@@ -1989,6 +1992,7 @@ function StoreInventoryView({
   items: InventoryItem[];
   drafts: Record<string, { vendorPrice: string; isAvailable: boolean }>;
   isLoading: boolean;
+  errorMessage: string | null;
   isSavingInventoryFor: string | null;
   onDraftChange: Dispatch<SetStateAction<Record<string, { vendorPrice: string; isAvailable: boolean }>>>;
   onSave: (item: InventoryItem) => Promise<void>;
@@ -2037,7 +2041,9 @@ function StoreInventoryView({
         <p className="text-xs text-muted-foreground">Set your live prices and control product availability instantly.</p>
       </div>
 
-      {isLoading ? (
+      {errorMessage ? (
+        <EmptyState label={errorMessage} />
+      ) : isLoading ? (
         <EmptyState label="Loading inventory..." />
       ) : items.length === 0 ? (
         <EmptyState label="No master products available yet." />
